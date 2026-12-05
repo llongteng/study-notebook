@@ -1,5 +1,5 @@
 /* 离线优先 Service Worker：首次打开缓存壳资源，平时不开代理/断网也能在手机与 iPad 秒开。 */
-const CACHE_NAME = 'study-notebook-shell-v2';
+const CACHE_NAME = 'study-notebook-shell-v3';
 const SHELL_ASSETS = [
   './',
   './index.html',

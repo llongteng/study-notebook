@@ -1026,69 +1026,66 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
     return `${d.getFullYear()}-${m}-${day}`;
   }
 
-  let subjects = ['资料分析', '判断推理'];
+  let subjects = [
+    '政治理论',
+    '言语理解',
+    '判断推理',
+    '资料分析',
+    '数量关系',
+    '常识判断',
+    '申论',
+  ];
   let topics = [
-    { id: 'growth', subject: '资料分析', name: '增长率与基期量' },
-    { id: 'fraction', subject: '资料分析', name: '分数与百分比' },
-    { id: 'logic', subject: '判断推理', name: '必要条件与充分条件' },
+    { id: 'pol_thought', subject: '政治理论', name: '党的创新理论' },
+    { id: 'pol_marx', subject: '政治理论', name: '马克思主义基本原理' },
+    { id: 'pol_meeting', subject: '政治理论', name: '重要会议与重磅文件' },
+    { id: 'pol_current', subject: '政治理论', name: '时政热点与方针政策' },
+
+    { id: 'ver_fill', subject: '言语理解', name: '逻辑填空' },
+    { id: 'ver_main', subject: '言语理解', name: '中心理解' },
+    { id: 'ver_detail', subject: '言语理解', name: '细节判断' },
+    { id: 'ver_order', subject: '言语理解', name: '语句表达（排序·填空·接语）' },
+    { id: 'ver_article', subject: '言语理解', name: '篇章阅读' },
+
+    { id: 'jud_graphic', subject: '判断推理', name: '图形推理' },
+    { id: 'jud_define', subject: '判断推理', name: '定义判断' },
+    { id: 'jud_analogy', subject: '判断推理', name: '类比推理' },
+    { id: 'jud_logic', subject: '判断推理', name: '逻辑判断' },
+
+    { id: 'dat_calc', subject: '资料分析', name: '速算技巧与统计术语' },
+    { id: 'dat_growth', subject: '资料分析', name: '基期现期与增长率' },
+    { id: 'dat_amount', subject: '资料分析', name: '增长量计算与比较' },
+    { id: 'dat_ratio', subject: '资料分析', name: '比重问题（现期·基期·两期）' },
+    { id: 'dat_avg', subject: '资料分析', name: '平均数与倍数问题' },
+    { id: 'dat_comp', subject: '资料分析', name: '综合分析与材料避坑' },
+
+    { id: 'qua_method', subject: '数量关系', name: '代入排除·数字特性·方程法' },
+    { id: 'qua_work', subject: '数量关系', name: '工程问题与行程问题' },
+    { id: 'qua_profit', subject: '数量关系', name: '经济利润与溶液问题' },
+    { id: 'qua_perm', subject: '数量关系', name: '排列组合与概率问题' },
+    { id: 'qua_set', subject: '数量关系', name: '容斥原理与最值问题' },
+    { id: 'qua_geo', subject: '数量关系', name: '几何问题与周期年龄' },
+
+    { id: 'com_law', subject: '常识判断', name: '法律常识（宪法·行政·民刑）' },
+    { id: 'com_econ', subject: '常识判断', name: '经济与管理常识' },
+    { id: 'com_hist', subject: '常识判断', name: '历史人文与传统文化' },
+    { id: 'com_sci', subject: '常识判断', name: '科技生活与地理国情' },
+
+    { id: 'ess_sum', subject: '申论', name: '单一题（归纳概括）' },
+    { id: 'ess_ana', subject: '申论', name: '综合题（词句解释·评论启示）' },
+    { id: 'ess_sol', subject: '申论', name: '提出对策题' },
+    { id: 'ess_doc', subject: '申论', name: '公文写作（贯彻执行）' },
+    { id: 'ess_big', subject: '申论', name: '文章写作（大作文立意与素材）' },
   ];
-  const questions = [
-    { id: '001', topic: 'growth', title: '基期量：增长率的基数是谁？' },
-    { id: '002', topic: 'growth', title: '增长率：分母应使用基期量' },
-    { id: '003', topic: 'fraction', title: '比重：把 1/8 快速换成百分比' },
-    { id: '004', topic: 'logic', title: '必要条件：参加面试能推出什么？' },
-  ];
-  const initialNotes = [
-    {
-      id: 'n1', date: todayStr(), topic: 'growth',
-      title: '基期量计算：先找准增长率的基数',
-      body: '看到“比上年增长”，先确定上年是基期，再从现期量倒推。',
-      formula: '基期量 ＝ 现期量 ÷（1 ＋ 增长率）',
-      tip: '不能直接拿现期量减去现期量的百分比。',
-      summary: '', qids: ['001'],
-    },
-    {
-      id: 'n4', date: todayStr(), topic: 'growth',
-      title: '增长率计算：分母始终对应基期',
-      body: '“A 比 B 增长百分之几”，“比”字后面的统计周期始终作为分母。',
-      formula: '增长率 ＝（现期量 － 基期量）÷ 基期量',
-      tip: '', summary: '', qids: ['002'],
-    },
-    {
-      id: 'n5', date: todayStr(), topic: 'growth',
-      title: '同比与环比：先确认比较时段',
-      body: '同比与上年同期相比，环比与上一相邻统计周期相比。读题时先标记比较对象，再选择基期数据。',
-      formula: '', tip: '', summary: '', qids: ['002'],
-    },
-    {
-      id: 'n2', date: todayStr(), topic: 'fraction',
-      title: '常见分数与百分比速记',
-      body: '1/8＝12.5%；1/16＝6.25%。遇到比重题，先尝试约分，再换算百分比。',
-      formula: '1/7 ≈ 14.3% ｜ 1/8 ＝ 12.5% ｜ 1/9 ≈ 11.1%',
-      tip: '', summary: '', qids: ['003'],
-    },
-    {
-      id: 'n3', date: todayStr(), topic: 'logic',
-      title: '“只有……才……”：先写出箭头方向',
-      body: '“只有 A，才 B”写作 B → A。A 是 B 的必要条件。先识别条件关系，再判断能否推出结论。',
-      formula: '只有 A，才 B  ⇒  B → A（肯前必肯后，否后必否前）',
-      tip: '不要把必要条件误当成充分条件顺推。', summary: '', qids: ['004'],
-    },
-  ];
-  const initialWrongs = [
-    {
-      id: 'w1', noteId: 'n1',
-      prompt: '某地区 2025 年产值为 660 亿元，比上年增长 10%，求 2024 年产值',
-      reason: '心算直接用 660 减去 66 选了 594，误把现期量当成增长率的基数',
-      imageId: '', cloudFileId: '', createdAt: 1733400000000, updatedAt: 1733400000000,
-    },
-  ];
+  const questions = [];
+  const initialNotes = [];
+  const initialWrongs = [];
 
   let notes = clone(initialNotes);
   let wrongs = clone(initialWrongs);
   let state = {
     module: 'notes',
-    topic: 'growth',
+    topic: 'pol_thought',
     activeNoteId: null,
     summaryEditing: false,
     directory: null,
