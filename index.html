@@ -1,0 +1,2174 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="我的学习簿">
+<meta name="referrer" content="no-referrer"><title>我的学习簿</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{color-scheme:light dark;background:#f8f8fa}
+@media(prefers-color-scheme:dark){:root{background:#101215}}
+html{scroll-behavior:smooth}body{margin:0;padding:0}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style><link rel="stylesheet" href="src/ai.css">
+<script src="src/storage.js"></script><script src="src/cloud.js"></script><script src="src/ai.js"></script>
+<script>if('serviceWorker' in navigator && location.protocol !== 'file:'){window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{});});}</script>
+</head><body><div id="study-directory">
+  <header class="nb-topbar">
+    <div class="nb-topbar-left">
+      <button type="button" class="nb-icon-btn" data-toggle-drawer aria-label="展开或收起章节目录">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <button type="button" class="nb-brand" data-go-chapter>我的学习簿</button>
+    </div>
+    <div class="nb-topbar-right">
+      <form id="sa-quick-form" class="sa-search-wrap" role="search">
+        <label for="sa-quick-query" class="nb-sr-only">搜索知识点与错因</label>
+        <input id="sa-quick-query" class="sa-search-input" name="query" type="search" placeholder="搜索知识点、错因…" maxlength="200" autocomplete="off">
+        <div id="sa-search-results" class="sa-search-dropdown" hidden></div>
+      </form>
+      <div class="sa-sync-wrap">
+        <button type="button" class="nb-top-btn" data-sa-action="toggle-sync-popover" aria-label="云端同步">
+          <span id="sa-sync-dot" class="sa-sync-dot" aria-hidden="true"></span>
+          <span>同步</span>
+        </button>
+        <div id="sa-sync-popover" class="sa-sync-popover" hidden></div>
+      </div>
+      <button type="button" class="nb-top-btn" data-module="settings">设置</button>
+    </div>
+  </header>
+
+  <div class="nb-workspace">
+    <div id="nb-backdrop" class="nb-backdrop" data-close-drawer hidden></div>
+    <aside id="sc-sidebar" class="nb-sidebar" aria-label="章节目录"></aside>
+    <main id="sc-main" class="nb-main"></main>
+  </div>
+
+  <!-- 知识点新增 / 编辑弹窗 -->
+  <div id="nb-note-modal" class="nb-modal-overlay" hidden>
+    <form id="nb-note-form" class="nb-modal">
+      <div class="nb-modal-head">
+        <h2 id="nb-note-modal-title">新增知识点</h2>
+        <button type="button" class="nb-icon-btn" data-close-note-modal aria-label="关闭">✕</button>
+      </div>
+      <div class="nb-field">
+        <label for="nb-note-topic">所属章节</label>
+        <select id="nb-note-topic" name="topic" required></select>
+      </div>
+      <div class="nb-field">
+        <label for="nb-note-title">知识点名称</label>
+        <input id="nb-note-title" name="title" maxlength="80" required placeholder="例如：基期量计算">
+      </div>
+      <div class="nb-field">
+        <label for="nb-note-body">学习总结</label>
+        <textarea id="nb-note-body" name="body" rows="4" maxlength="2000" required placeholder="记录核心思路、判定特征与解题方法…"></textarea>
+      </div>
+      <div class="nb-field">
+        <label for="nb-note-formula">公式 / 结论（选填）</label>
+        <input id="nb-note-formula" name="formula" maxlength="300" placeholder="例如：基期量 ＝ 现期量 ÷（1 ＋ 增长率）">
+      </div>
+      <div class="nb-field">
+        <label for="nb-note-tip">易错提醒（选填）</label>
+        <input id="nb-note-tip" name="tip" maxlength="300" placeholder="例如：切忌直接拿现期量乘百分比相减">
+      </div>
+      <div class="nb-modal-foot">
+        <button type="button" class="nb-btn-ghost" data-close-note-modal>取消</button>
+        <button type="submit" class="nb-btn-primary">保存</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 记错题 / 编辑错题弹窗（支持粘贴截图） -->
+  <div id="nb-wrong-modal" class="nb-modal-overlay" hidden>
+    <form id="nb-wrong-form" class="nb-modal">
+      <div class="nb-modal-head">
+        <h2 id="nb-wrong-modal-title">记一道错题</h2>
+        <button type="button" class="nb-icon-btn" data-close-wrong-modal aria-label="关闭">✕</button>
+      </div>
+      <div class="nb-field">
+        <label>题目截图（支持直接 ⌘V / Ctrl+V 粘贴截图，或点击选图）</label>
+        <div id="nb-paste-zone" class="nb-paste-zone" tabindex="0" role="button" aria-label="上传或粘贴题目截图">
+          <div id="nb-paste-empty" class="nb-paste-empty">
+            点击选择截图，或直接按 <kbd>⌘V</kbd> / <kbd>Ctrl+V</kbd> 粘贴剪贴板图片
+          </div>
+          <div id="nb-paste-preview-wrap" class="nb-paste-preview-wrap" hidden>
+            <img id="nb-paste-preview" alt="题目截图预览">
+            <button type="button" class="nb-danger-link" data-clear-wrong-image>移除图片</button>
+          </div>
+          <input id="nb-wrong-file" type="file" accept="image/*" hidden>
+        </div>
+      </div>
+      <div class="nb-field">
+        <label for="nb-wrong-prompt">题目简述 / 备注（选填，已贴截图可不填）</label>
+        <input id="nb-wrong-prompt" name="prompt" maxlength="300" placeholder="例如：2025年产值660亿，同比+10%，求上年产值">
+      </div>
+      <div class="nb-field">
+        <label for="nb-wrong-reason">错因（由你填写）</label>
+        <textarea id="nb-wrong-reason" name="reason" rows="3" maxlength="1000" required placeholder="写下你当时做错的原因…"></textarea>
+      </div>
+      <p id="nb-wrong-error" class="nb-form-error" role="alert"></p>
+      <div class="nb-modal-foot">
+        <button type="button" class="nb-btn-ghost" data-close-wrong-modal>取消</button>
+        <button type="submit" class="nb-btn-primary">保存</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 快捷新增科目 / 章节弹窗 -->
+  <div id="nb-quick-dir-modal" class="nb-modal-overlay" hidden>
+    <form id="nb-quick-dir-form" class="nb-modal nb-modal-sm">
+      <div class="nb-modal-head">
+        <h2 id="nb-quick-dir-title">新增章节</h2>
+        <button type="button" class="nb-icon-btn" data-close-quick-dir aria-label="关闭">✕</button>
+      </div>
+      <div class="nb-field" id="nb-quick-dir-subject-wrap">
+        <label for="nb-quick-dir-subject">所属科目</label>
+        <select id="nb-quick-dir-subject" name="subject"></select>
+      </div>
+      <div class="nb-field">
+        <label id="nb-quick-dir-label" for="nb-quick-dir-name">名称</label>
+        <input id="nb-quick-dir-name" name="name" maxlength="60" required>
+      </div>
+      <p id="nb-quick-dir-error" class="nb-form-error" role="alert"></p>
+      <div class="nb-modal-foot">
+        <button type="button" class="nb-btn-ghost" data-close-quick-dir>取消</button>
+        <button type="submit" class="nb-btn-primary">保存</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 删除二次确认弹窗 -->
+  <div id="nb-confirm-modal" class="nb-modal-overlay" hidden>
+    <div class="nb-modal nb-modal-sm" role="alertdialog" aria-labelledby="nb-confirm-title">
+      <h2 id="nb-confirm-title" class="nb-confirm-heading">确认删除？</h2>
+      <p id="nb-confirm-desc" class="nb-confirm-desc"></p>
+      <div class="nb-modal-foot">
+        <button type="button" class="nb-btn-ghost" data-cancel-confirm>取消</button>
+        <button type="button" class="nb-btn-danger" data-accept-confirm>确认删除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 截图全屏放大灯箱 -->
+  <div id="nb-lightbox" class="nb-lightbox" data-close-lightbox hidden>
+    <img id="nb-lightbox-img" alt="放大查看题目截图">
+  </div>
+
+  <div id="sc-feedback" class="nb-toast" role="status" aria-live="polite"></div>
+</div>
+
+<style>
+#study-directory {
+  --nb-bg: #f8f8fa;
+  --nb-card: #ffffff;
+  --nb-side: #f1f3f6;
+  --nb-border: #e2e6ed;
+  --nb-text: #181c22;
+  --nb-muted: #667080;
+  --nb-primary: #2563eb;
+  --nb-primary-fg: #ffffff;
+  --nb-warn: #b45309;
+  --nb-danger: #dc2626;
+  --nb-ok: #15803d;
+  color: var(--nb-text);
+  background: var(--nb-bg);
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-size: 14px;
+  line-height: 1.65;
+}
+@media (prefers-color-scheme: dark) {
+  #study-directory {
+    --nb-bg: #101215;
+    --nb-card: #171a1f;
+    --nb-side: #14171b;
+    --nb-border: #262b33;
+    --nb-text: #eceff4;
+    --nb-muted: #8b94a3;
+    --nb-primary: #4f8ff7;
+    --nb-primary-fg: #ffffff;
+    --nb-warn: #e5a93c;
+    --nb-danger: #ef6461;
+    --nb-ok: #3fb984;
+  }
+}
+#study-directory *,
+#study-directory *::before,
+#study-directory *::after {
+  box-sizing: border-box;
+}
+#study-directory [hidden] {
+  display: none !important;
+}
+#study-directory button,
+#study-directory input,
+#study-directory select,
+#study-directory textarea {
+  font: inherit;
+  color: inherit;
+}
+#study-directory button {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+}
+#study-directory button:disabled {
+  opacity: .5;
+  cursor: default;
+}
+#study-directory button:focus-visible,
+#study-directory input:focus-visible,
+#study-directory select:focus-visible,
+#study-directory textarea:focus-visible,
+#study-directory [role="button"]:focus-visible {
+  outline: 2px solid var(--nb-primary);
+  outline-offset: 2px;
+}
+#study-directory h1,
+#study-directory h2,
+#study-directory h3,
+#study-directory p {
+  margin: 0;
+}
+#study-directory .nb-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* 顶栏 */
+#study-directory .nb-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
+  border-bottom: 1px solid var(--nb-border);
+  background: color-mix(in srgb, var(--nb-bg) 92%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+#study-directory .nb-topbar-left,
+#study-directory .nb-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#study-directory .nb-brand {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+#study-directory .nb-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  color: var(--nb-muted);
+  transition: background .12s ease, color .12s ease;
+}
+#study-directory .nb-icon-btn:hover {
+  background: var(--nb-card);
+  color: var(--nb-text);
+}
+#study-directory .nb-top-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--nb-border);
+  background: var(--nb-card);
+  color: var(--nb-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  transition: color .12s ease, border-color .12s ease;
+}
+#study-directory .nb-top-btn:hover,
+#study-directory .nb-top-btn.active {
+  color: var(--nb-text);
+  border-color: var(--nb-primary);
+}
+
+/* 主体布局与侧边栏 / 抽屉 */
+#study-directory .nb-workspace {
+  flex: 1;
+  display: flex;
+  position: relative;
+  min-width: 0;
+}
+#study-directory .nb-sidebar {
+  width: 240px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--nb-border);
+  background: var(--nb-side);
+  padding: 14px 12px calc(20px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 12px;
+  user-select: none;
+}
+#study-directory.sidebar-collapsed .nb-sidebar {
+  display: none;
+}
+#study-directory .nb-side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px 10px;
+  border-bottom: 1px solid var(--nb-border);
+  color: var(--nb-muted);
+}
+#study-directory .nb-side-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#study-directory .nb-side-link {
+  font-size: 12px;
+  color: var(--nb-primary);
+}
+#study-directory .nb-side-link.muted {
+  color: var(--nb-muted);
+}
+#study-directory .nb-side-link:hover {
+  text-decoration: underline;
+}
+#study-directory .nb-side-tree {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+#study-directory .nb-sub-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+#study-directory .nb-sub-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--nb-muted);
+}
+#study-directory .nb-sub-add {
+  padding: 2px 5px;
+  border-radius: 4px;
+  color: var(--nb-muted);
+  font-size: 13px;
+}
+#study-directory .nb-sub-add:hover {
+  color: var(--nb-text);
+  background: var(--nb-card);
+}
+#study-directory .nb-topic-btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  color: var(--nb-muted);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background .12s ease, color .12s ease;
+}
+#study-directory .nb-topic-btn:hover {
+  color: var(--nb-text);
+  background: color-mix(in srgb, var(--nb-card) 60%, transparent);
+}
+#study-directory .nb-topic-btn.active {
+  background: var(--nb-card);
+  border-color: var(--nb-border);
+  color: var(--nb-text);
+  font-weight: 600;
+}
+#study-directory .nb-no-topics {
+  padding: 4px 10px;
+  color: var(--nb-muted);
+  opacity: .65;
+  font-size: 12px;
+}
+#study-directory .nb-close-drawer-btn {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  #study-directory .nb-sidebar {
+    display: none;
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(272px, 82vw);
+    z-index: 50;
+    padding-top: calc(16px + env(safe-area-inset-top, 0px));
+    box-shadow: 12px 0 36px rgba(0, 0, 0, .35);
+  }
+  #study-directory.drawer-open .nb-sidebar {
+    display: flex;
+  }
+  #study-directory .nb-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, .48);
+    z-index: 45;
+  }
+  #study-directory .nb-close-drawer-btn {
+    display: inline-block;
+    color: var(--nb-muted);
+    padding: 0 4px;
+  }
+}
+
+/* 主内容区 */
+#study-directory .nb-main {
+  flex: 1;
+  min-width: 0;
+  max-width: 780px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 24px 28px calc(48px + env(safe-area-inset-bottom, 0px));
+}
+@media (max-width: 640px) {
+  #study-directory .nb-main {
+    padding: 18px 16px calc(40px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* 章节页眉 */
+#study-directory .nb-chapter-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--nb-border);
+}
+#study-directory .nb-eyebrow-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--nb-muted);
+  margin-bottom: 4px;
+}
+#study-directory .nb-eyebrow-btn:hover {
+  color: var(--nb-text);
+}
+#study-directory .nb-chapter-head h1 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 1.35;
+}
+#study-directory .nb-text-action {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--nb-primary);
+  white-space: nowrap;
+  padding-bottom: 2px;
+}
+#study-directory .nb-text-action:hover {
+  text-decoration: underline;
+}
+#study-directory .nb-text-btn {
+  font-size: 12px;
+  color: var(--nb-muted);
+  transition: color .12s ease;
+}
+#study-directory .nb-text-btn:hover {
+  color: var(--nb-text);
+}
+#study-directory .nb-text-btn.danger:hover {
+  color: var(--nb-danger);
+}
+
+/* 知识点卡片列表（一级视图） */
+#study-directory .nb-notes-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+#study-directory .nb-note-card {
+  border: 1px solid var(--nb-border);
+  border-radius: 10px;
+  background: var(--nb-card);
+  padding: 16px 18px;
+  cursor: pointer;
+  transition: border-color .15s ease;
+}
+#study-directory .nb-note-card:hover {
+  border-color: var(--nb-primary);
+}
+#study-directory .nb-note-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+#study-directory .nb-note-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+#study-directory .nb-wrong-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--nb-warn);
+  flex-shrink: 0;
+}
+#study-directory .nb-note-card h2 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.45;
+  transition: color .12s ease;
+}
+#study-directory .nb-note-card:hover h2 {
+  color: var(--nb-primary);
+}
+#study-directory .nb-note-ops {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  font-size: 12px;
+}
+#study-directory .nb-enter-hint {
+  color: var(--nb-muted);
+  transition: color .12s ease;
+}
+#study-directory .nb-note-card:hover .nb-enter-hint {
+  color: var(--nb-primary);
+}
+#study-directory .nb-note-body {
+  font-size: 14px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: color-mix(in srgb, var(--nb-text) 92%, transparent);
+}
+#study-directory .nb-formula {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--nb-side);
+  border-left: 2px solid var(--nb-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+#study-directory .nb-tip {
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: var(--nb-warn);
+  overflow-wrap: anywhere;
+}
+
+/* 知识点详情与错题复盘页（二级视图） */
+#study-directory .nb-detail-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--nb-border);
+}
+#study-directory .nb-detail-ops {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+#study-directory .nb-detail-note h1 {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  margin-bottom: 10px;
+}
+#study-directory .nb-review-sec {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--nb-border);
+}
+#study-directory .nb-review-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+#study-directory .nb-review-head h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+#study-directory .nb-review-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+#study-directory .nb-summary-box {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--nb-side);
+  border-left: 2px solid var(--nb-primary);
+  font-size: 13px;
+  line-height: 1.7;
+  margin-bottom: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#study-directory .nb-summary-box span {
+  color: var(--nb-muted);
+}
+#study-directory .nb-summary-editor {
+  border: 1px solid var(--nb-border);
+  border-radius: 10px;
+  background: var(--nb-card);
+  padding: 14px;
+  margin-bottom: 16px;
+}
+#study-directory .nb-summary-editor label {
+  display: block;
+  font-size: 12px;
+  color: var(--nb-muted);
+  margin-bottom: 6px;
+}
+#study-directory .nb-summary-editor textarea {
+  display: block;
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--nb-border);
+  border-radius: 7px;
+  background: var(--nb-bg);
+  font-size: 13.5px;
+  resize: vertical;
+}
+#study-directory .nb-wrongs-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+#study-directory .nb-wrong-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--nb-border);
+  border-radius: 10px;
+  background: var(--nb-card);
+}
+#study-directory .nb-wrong-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+#study-directory .nb-wrong-prompt {
+  font-size: 12.5px;
+  color: var(--nb-muted);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#study-directory .nb-wrong-img {
+  display: block;
+  max-width: 100%;
+  max-height: 220px;
+  width: auto;
+  border-radius: 6px;
+  border: 1px solid var(--nb-border);
+  cursor: zoom-in;
+  transition: opacity .15s ease;
+}
+#study-directory .nb-wrong-img:hover {
+  opacity: .92;
+}
+#study-directory .nb-wrong-reason {
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#study-directory .nb-wrong-ops {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  font-size: 12px;
+}
+#study-directory .nb-empty-box {
+  padding: 36px 20px;
+  text-align: center;
+  border: 1px dashed var(--nb-border);
+  border-radius: 10px;
+  color: var(--nb-muted);
+  font-size: 13px;
+}
+#study-directory .nb-empty-box button {
+  margin-top: 12px;
+}
+
+/* 目录管理视图 */
+#study-directory .nb-dir-page {
+  max-width: 680px;
+}
+#study-directory .nb-dir-group {
+  border: 1px solid var(--nb-border);
+  border-radius: 10px;
+  background: var(--nb-card);
+  padding: 14px 16px;
+  margin-top: 14px;
+}
+#study-directory .nb-dir-sub-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+#study-directory .nb-dir-sub-row h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+#study-directory .nb-dir-topic-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0 2px 14px;
+  margin-top: 8px;
+  border-top: 1px solid var(--nb-border);
+  font-size: 13.5px;
+}
+#study-directory .nb-dir-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+#study-directory .nb-dir-actions button {
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--nb-border);
+  background: var(--nb-bg);
+  font-size: 12px;
+  color: var(--nb-muted);
+}
+#study-directory .nb-dir-actions button:hover {
+  color: var(--nb-text);
+  border-color: var(--nb-primary);
+}
+#study-directory .nb-dir-actions button.sc-danger:hover {
+  color: var(--nb-danger);
+  border-color: var(--nb-danger);
+}
+#study-directory .nb-dir-notice {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--nb-side);
+  border: 1px solid var(--nb-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+}
+#study-directory .nb-dir-form {
+  margin-top: 18px;
+  border: 1px solid var(--nb-border);
+  border-radius: 10px;
+  background: var(--nb-card);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* 通用弹窗与表单控件 */
+#study-directory .nb-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(0, 0, 0, .58);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  overflow-y: auto;
+}
+#study-directory .nb-modal {
+  width: 100%;
+  max-width: 460px;
+  border-radius: 12px;
+  background: var(--nb-card);
+  border: 1px solid var(--nb-border);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, .4);
+}
+#study-directory .nb-modal-sm {
+  max-width: 380px;
+}
+#study-directory .nb-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--nb-border);
+}
+#study-directory .nb-modal-head h2,
+#study-directory .nb-confirm-heading {
+  font-size: 15px;
+  font-weight: 600;
+}
+#study-directory .nb-confirm-desc {
+  font-size: 13px;
+  color: var(--nb-muted);
+  line-height: 1.6;
+}
+#study-directory .nb-field label {
+  display: block;
+  font-size: 12px;
+  color: var(--nb-muted);
+  margin-bottom: 5px;
+}
+#study-directory .nb-field input,
+#study-directory .nb-field select,
+#study-directory .nb-field textarea,
+#study-directory .nb-dir-form input,
+#study-directory .nb-dir-form select {
+  display: block;
+  width: 100%;
+  padding: 8px 11px;
+  border: 1px solid var(--nb-border);
+  border-radius: 8px;
+  background: var(--nb-bg);
+  color: var(--nb-text);
+  font-size: 13.5px;
+}
+@media (max-width: 640px) {
+  #study-directory .nb-field input,
+  #study-directory .nb-field select,
+  #study-directory .nb-field textarea,
+  #study-directory .nb-summary-editor textarea,
+  #study-directory .nb-dir-form input,
+  #study-directory .nb-dir-form select {
+    font-size: 16px;
+  }
+}
+#study-directory .nb-field textarea {
+  resize: vertical;
+  line-height: 1.65;
+}
+#study-directory .nb-paste-zone {
+  border: 1px dashed var(--nb-border);
+  border-radius: 8px;
+  background: var(--nb-bg);
+  padding: 14px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color .15s ease;
+}
+#study-directory .nb-paste-zone:hover {
+  border-color: var(--nb-primary);
+}
+#study-directory .nb-paste-empty {
+  font-size: 12px;
+  color: var(--nb-muted);
+  padding: 6px 0;
+}
+#study-directory .nb-paste-empty kbd {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--nb-side);
+  border: 1px solid var(--nb-border);
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 11px;
+}
+#study-directory .nb-paste-preview-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+#study-directory .nb-paste-preview-wrap img {
+  max-height: 160px;
+  max-width: 100%;
+  border-radius: 6px;
+  border: 1px solid var(--nb-border);
+}
+#study-directory .nb-danger-link {
+  font-size: 12px;
+  color: var(--nb-danger);
+}
+#study-directory .nb-danger-link:hover {
+  text-decoration: underline;
+}
+#study-directory .nb-form-error {
+  font-size: 12px;
+  color: var(--nb-danger);
+  min-height: 0;
+}
+#study-directory .nb-form-error:empty {
+  display: none;
+}
+#study-directory .nb-modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
+#study-directory .nb-btn-primary,
+#study-directory .nb-btn-ghost,
+#study-directory .nb-btn-danger {
+  padding: 7px 15px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  min-height: 34px;
+}
+#study-directory .nb-btn-primary {
+  background: var(--nb-primary);
+  color: var(--nb-primary-fg);
+}
+#study-directory .nb-btn-primary:hover {
+  opacity: .9;
+}
+#study-directory .nb-btn-ghost {
+  border: 1px solid var(--nb-border);
+  background: transparent;
+  color: var(--nb-muted);
+}
+#study-directory .nb-btn-ghost:hover {
+  color: var(--nb-text);
+  border-color: var(--nb-text);
+}
+#study-directory .nb-btn-danger {
+  background: var(--nb-danger);
+  color: #ffffff;
+}
+
+/* 灯箱与轻量提示 */
+#study-directory .nb-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: rgba(0, 0, 0, .84);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  cursor: zoom-out;
+}
+#study-directory .nb-lightbox img {
+  max-width: 100%;
+  max-height: 90dvh;
+  border-radius: 8px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .6);
+}
+#study-directory .nb-toast {
+  position: fixed;
+  right: 18px;
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  z-index: 90;
+  padding: 9px 15px;
+  border-radius: 8px;
+  background: var(--nb-text);
+  color: var(--nb-bg);
+  font-size: 12.5px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .3);
+}
+#study-directory .nb-toast:empty {
+  display: none;
+}
+</style>
+
+<script>
+(() => {
+  const root = document.getElementById('study-directory');
+  const clone = value => typeof globalThis.structuredClone === 'function'
+    ? globalThis.structuredClone(value)
+    : JSON.parse(JSON.stringify(value));
+  const escape = s => String(s ?? '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
+
+  function todayStr() {
+    const d = new Date();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${d.getFullYear()}-${m}-${day}`;
+  }
+
+  let subjects = ['资料分析', '判断推理'];
+  let topics = [
+    { id: 'growth', subject: '资料分析', name: '增长率与基期量' },
+    { id: 'fraction', subject: '资料分析', name: '分数与百分比' },
+    { id: 'logic', subject: '判断推理', name: '必要条件与充分条件' },
+  ];
+  const questions = [
+    { id: '001', topic: 'growth', title: '基期量：增长率的基数是谁？' },
+    { id: '002', topic: 'growth', title: '增长率：分母应使用基期量' },
+    { id: '003', topic: 'fraction', title: '比重：把 1/8 快速换成百分比' },
+    { id: '004', topic: 'logic', title: '必要条件：参加面试能推出什么？' },
+  ];
+  const initialNotes = [
+    {
+      id: 'n1', date: todayStr(), topic: 'growth',
+      title: '基期量计算：先找准增长率的基数',
+      body: '看到“比上年增长”，先确定上年是基期，再从现期量倒推。',
+      formula: '基期量 ＝ 现期量 ÷（1 ＋ 增长率）',
+      tip: '不能直接拿现期量减去现期量的百分比。',
+      summary: '', qids: ['001'],
+    },
+    {
+      id: 'n4', date: todayStr(), topic: 'growth',
+      title: '增长率计算：分母始终对应基期',
+      body: '“A 比 B 增长百分之几”，“比”字后面的统计周期始终作为分母。',
+      formula: '增长率 ＝（现期量 － 基期量）÷ 基期量',
+      tip: '', summary: '', qids: ['002'],
+    },
+    {
+      id: 'n5', date: todayStr(), topic: 'growth',
+      title: '同比与环比：先确认比较时段',
+      body: '同比与上年同期相比，环比与上一相邻统计周期相比。读题时先标记比较对象，再选择基期数据。',
+      formula: '', tip: '', summary: '', qids: ['002'],
+    },
+    {
+      id: 'n2', date: todayStr(), topic: 'fraction',
+      title: '常见分数与百分比速记',
+      body: '1/8＝12.5%；1/16＝6.25%。遇到比重题，先尝试约分，再换算百分比。',
+      formula: '1/7 ≈ 14.3% ｜ 1/8 ＝ 12.5% ｜ 1/9 ≈ 11.1%',
+      tip: '', summary: '', qids: ['003'],
+    },
+    {
+      id: 'n3', date: todayStr(), topic: 'logic',
+      title: '“只有……才……”：先写出箭头方向',
+      body: '“只有 A，才 B”写作 B → A。A 是 B 的必要条件。先识别条件关系，再判断能否推出结论。',
+      formula: '只有 A，才 B  ⇒  B → A（肯前必肯后，否后必否前）',
+      tip: '不要把必要条件误当成充分条件顺推。', summary: '', qids: ['004'],
+    },
+  ];
+  const initialWrongs = [
+    {
+      id: 'w1', noteId: 'n1',
+      prompt: '某地区 2025 年产值为 660 亿元，比上年增长 10%，求 2024 年产值',
+      reason: '心算直接用 660 减去 66 选了 594，误把现期量当成增长率的基数',
+      imageId: '', cloudFileId: '', createdAt: 1733400000000, updatedAt: 1733400000000,
+    },
+  ];
+
+  let notes = clone(initialNotes);
+  let wrongs = clone(initialWrongs);
+  let state = {
+    module: 'notes',
+    topic: 'growth',
+    activeNoteId: null,
+    summaryEditing: false,
+    directory: null,
+    sidebarCollapsed: false,
+    drawerOpen: false,
+    mastered: [],
+  };
+  let undoDirectory = null;
+  let editingNoteId = null;
+  let editingWrongId = null;
+  let draftWrongImage = ''; // '' | 'KEEP' | 'data:image/...'
+  let draftExistingImageId = '';
+  let quickDirKind = 'topic';
+  let pendingConfirm = null;
+  let toastTimer = null;
+
+  function showFeedback(msg) {
+    const el = root.querySelector('#sc-feedback');
+    if (!el) return;
+    el.textContent = msg || '';
+    clearTimeout(toastTimer);
+    if (msg) {
+      toastTimer = setTimeout(() => { el.textContent = ''; }, 2400);
+    }
+  }
+
+  const orderedTopics = () => subjects.flatMap(s => topics.filter(t => t.subject === s));
+  const currentTopic = () => topics.find(t => t.id === state.topic) || orderedTopics()[0] || topics[0];
+
+  function restore(saved) {
+    if (!saved) return;
+    const m = saved.modelContent || {};
+    const p = saved.privateContent || {};
+    const validText = s => typeof s === 'string' && s.trim().length > 0 && s.length <= 80;
+
+    if (
+      Array.isArray(p.subjects) && p.subjects.length && p.subjects.every(validText) &&
+      new Set(p.subjects).size === p.subjects.length &&
+      Array.isArray(p.topics) && p.topics.length &&
+      p.topics.every(t => t && /^[a-zA-Z0-9_-]+$/.test(t.id) && validText(t.name) && p.subjects.includes(t.subject)) &&
+      new Set(p.topics.map(t => t.id)).size === p.topics.length &&
+      Array.isArray(p.notes) && p.notes.every(n => n && p.topics.some(t => t.id === n.topic))
+    ) {
+      subjects = clone(p.subjects);
+      topics = clone(p.topics);
+      questions.forEach(q => {
+        const mapped = p.questionTopics?.[q.id] || q.topic;
+        if (topics.some(t => t.id === mapped)) q.topic = mapped;
+        else if (topics[0]) q.topic = topics[0].id;
+      });
+      notes = p.notes.map(n => ({
+        id: String(n.id),
+        date: /^\d{4}-\d{2}-\d{2}$/.test(n.date || '') ? n.date : todayStr(),
+        topic: n.topic,
+        title: String(n.title || ''),
+        body: String(n.body || ''),
+        formula: String(n.formula || ''),
+        tip: String(n.tip || ''),
+        summary: String(n.summary || ''),
+        qids: Array.isArray(n.qids) ? n.qids : [],
+      }));
+      if (Array.isArray(p.wrongs)) {
+        wrongs = p.wrongs
+          .filter(w => w && typeof w.id === 'string' && notes.some(n => n.id === w.noteId) && typeof w.reason === 'string')
+          .map(w => ({
+            id: w.id,
+            noteId: w.noteId,
+            prompt: String(w.prompt || ''),
+            reason: String(w.reason || ''),
+            imageId: String(w.imageId || ''),
+            cloudFileId: String(w.cloudFileId || ''),
+            createdAt: Number(w.createdAt || Date.now()),
+            updatedAt: Number(w.updatedAt || Date.now()),
+          }));
+      } else {
+        wrongs = [];
+      }
+    }
+
+    if (m.module === 'settings') state.module = 'settings';
+    else state.module = 'notes';
+
+    const firstTopic = orderedTopics()[0]?.id || topics[0]?.id || '';
+    if (m.topic && topics.some(t => t.id === m.topic)) state.topic = m.topic;
+    else state.topic = firstTopic;
+
+    if (m.activeNoteId && notes.some(n => n.id === m.activeNoteId)) {
+      state.activeNoteId = m.activeNoteId;
+      const owner = notes.find(n => n.id === m.activeNoteId);
+      if (owner) state.topic = owner.topic;
+    } else {
+      state.activeNoteId = null;
+    }
+    if (Array.isArray(p.mastered)) state.mastered = clone(p.mastered);
+  }
+
+  restore(window.openai?.widgetState);
+
+  function snapshot() {
+    return {
+      modelContent: {
+        module: state.module === 'settings' ? 'settings' : 'notes',
+        topic: state.topic,
+        activeNoteId: state.activeNoteId,
+      },
+      privateContent: {
+        subjects,
+        topics,
+        questionTopics: Object.fromEntries(questions.map(q => [q.id, q.topic])),
+        notes,
+        wrongs,
+        mastered: state.mastered,
+      },
+    };
+  }
+
+  function persist(touchCloud = true) {
+    window.openai?.setWidgetState(snapshot()).catch(() => {});
+    if (touchCloud) {
+      try { window.StudyCloud?.touchLocal(); } catch (_) {}
+    }
+  }
+
+  function topicSelectOptions(selectedId) {
+    return orderedTopics().map(t =>
+      `<option value="${escape(t.id)}" ${t.id === selectedId ? 'selected' : ''}>${escape(t.subject)} / ${escape(t.name)}</option>`
+    ).join('');
+  }
+
+  function subjectOptions(selected, except = '') {
+    return subjects.filter(s => s !== except).map(s =>
+      `<option value="${escape(s)}" ${s === selected ? 'selected' : ''}>${escape(s)}</option>`
+    ).join('');
+  }
+
+  function renderSidebar() {
+    const el = root.querySelector('#sc-sidebar');
+    let html = `
+      <div class="nb-side-head">
+        <span>章节目录</span>
+        <div class="nb-side-head-actions">
+          <button type="button" class="nb-side-link" data-quick-subject>＋科目</button>
+          <button type="button" class="nb-side-link muted" data-directory="list">管理</button>
+          <button type="button" class="nb-close-drawer-btn" data-close-drawer aria-label="收起目录">✕</button>
+        </div>
+      </div>
+      <nav class="nb-side-tree" aria-label="科目与章节">
+    `;
+    for (const sub of subjects) {
+      const children = topics.filter(t => t.subject === sub);
+      html += `<div class="nb-sub-group"><div class="nb-sub-title"><span>${escape(sub)}</span><button type="button" class="nb-sub-add" data-quick-topic="${escape(sub)}" title="在「${escape(sub)}」下新增章节" aria-label="新增章节">＋</button></div>`;
+      if (!children.length) {
+        html += `<span class="nb-no-topics">暂无章节</span>`;
+      } else {
+        for (const t of children) {
+          const isActive = state.module === 'notes' && !state.directory && state.topic === t.id;
+          html += `<button type="button" class="nb-topic-btn ${isActive ? 'active' : ''}" data-topic="${escape(t.id)}">${escape(t.name)}</button>`;
+        }
+      }
+      html += `</div>`;
+    }
+    html += `</nav>`;
+    el.innerHTML = html;
+  }
+
+  function chapterView() {
+    const t = currentTopic();
+    if (!t) {
+      return `<div class="nb-empty-box"><p>还没有章节目录，请先在左侧目录新增章节。</p></div>`;
+    }
+    const list = notes.filter(n => n.topic === t.id);
+    return `
+      <div class="nb-chapter-head">
+        <div style="min-width:0">
+          <button type="button" class="nb-eyebrow-btn" data-toggle-drawer>
+            <span aria-hidden="true">☰</span>
+            <span>${escape(t.subject)}</span>
+          </button>
+          <h1>${escape(t.name)}</h1>
+        </div>
+        <button type="button" class="nb-text-action" data-new-note>＋ 新增知识点</button>
+      </div>
+      ${list.length ? `<div class="nb-notes-stack">${list.map(n => {
+        const hasWrong = wrongs.some(w => w.noteId === n.id);
+        return `
+          <article class="nb-note-card" data-open-note="${escape(n.id)}" tabindex="0" role="button" aria-label="点击进入 ${escape(n.title)} 的错题复盘">
+            <div class="nb-note-head">
+              <div class="nb-note-title-wrap">
+                ${hasWrong ? `<span class="nb-wrong-dot" title="含错题记录" aria-hidden="true"></span>` : ''}
+                <h2>${escape(n.title)}</h2>
+              </div>
+              <div class="nb-note-ops">
+                <span class="nb-enter-hint">错题复盘 ›</span>
+                <button type="button" class="nb-text-btn" data-edit-note="${escape(n.id)}">编辑</button>
+                <button type="button" class="nb-text-btn danger" data-delete-note="${escape(n.id)}">删除</button>
+              </div>
+            </div>
+            <p class="nb-note-body">${escape(n.body)}</p>
+            ${n.formula ? `<div class="nb-formula">${escape(n.formula)}</div>` : ''}
+            ${n.tip ? `<p class="nb-tip">易错提醒：${escape(n.tip)}</p>` : ''}
+          </article>
+        `;
+      }).join('')}</div>` : `
+        <div class="nb-empty-box">
+          <p>本章还没有知识点总结。</p>
+          <button type="button" class="nb-btn-primary" data-new-note>＋ 新增第一个知识点</button>
+        </div>
+      `}
+    `;
+  }
+
+  function noteDetailView() {
+    const n = notes.find(x => x.id === state.activeNoteId);
+    if (!n) {
+      state.activeNoteId = null;
+      return chapterView();
+    }
+    const t = topics.find(x => x.id === n.topic) || currentTopic();
+    const list = wrongs.filter(w => w.noteId === n.id);
+    const storage = window.StudyStorage;
+
+    return `
+      <div class="nb-detail-nav">
+        <button type="button" class="nb-text-btn" data-back-chapter>← 返回 ${escape(t ? t.name : '章节')}</button>
+        <div class="nb-detail-ops">
+          <button type="button" class="nb-text-btn" data-edit-note="${escape(n.id)}">编辑知识点</button>
+          <button type="button" class="nb-text-btn danger" data-delete-note="${escape(n.id)}">删除</button>
+        </div>
+      </div>
+
+      <section class="nb-detail-note">
+        <h1>${escape(n.title)}</h1>
+        <p class="nb-note-body">${escape(n.body)}</p>
+        ${n.formula ? `<div class="nb-formula">${escape(n.formula)}</div>` : ''}
+        ${n.tip ? `<p class="nb-tip">易错提醒：${escape(n.tip)}</p>` : ''}
+      </section>
+
+      <section class="nb-review-sec">
+        <div class="nb-review-head">
+          <h2>错题复盘</h2>
+          <div class="nb-review-actions">
+            <button type="button" class="nb-text-btn" data-toggle-summary>${n.summary ? '修改总结' : '写复盘总结'}</button>
+            <button type="button" class="nb-text-action" data-new-wrong>＋ 记错题</button>
+          </div>
+        </div>
+
+        ${state.summaryEditing ? `
+          <form id="nb-summary-form" class="nb-summary-editor">
+            <label for="nb-summary-input">该知识点的复盘总结（针对错题提炼的共性经验，留空保存可清除）</label>
+            <textarea id="nb-summary-input" rows="3" maxlength="1000" placeholder="写下你从这些错题里总结出的规律或避坑提醒…">${escape(n.summary || '')}</textarea>
+            <div class="nb-modal-foot" style="margin-top:8px">
+              <button type="button" class="nb-btn-ghost" data-cancel-summary>取消</button>
+              <button type="submit" class="nb-btn-primary">保存总结</button>
+            </div>
+          </form>
+        ` : (n.summary ? `<div class="nb-summary-box"><span>复盘总结：</span>${escape(n.summary)}</div>` : '')}
+
+        ${list.length ? `<div class="nb-wrongs-stack">${list.map(w => {
+          const imgSrc = w.imageId && storage ? storage.getImageSync(w.imageId) : '';
+          return `
+            <article class="nb-wrong-card">
+              <div class="nb-wrong-body">
+                ${w.prompt ? `<div class="nb-wrong-prompt">${escape(w.prompt)}</div>` : ''}
+                ${imgSrc ? `<div><img class="nb-wrong-img" src="${escape(imgSrc)}" alt="题目截图" data-zoom-wrong="${escape(w.id)}"></div>` : ''}
+                <div class="nb-wrong-reason">错因：${escape(w.reason)}</div>
+              </div>
+              <div class="nb-wrong-ops">
+                <button type="button" class="nb-text-btn" data-edit-wrong="${escape(w.id)}">编辑</button>
+                <button type="button" class="nb-text-btn danger" data-delete-wrong="${escape(w.id)}">删除</button>
+              </div>
+            </article>
+          `;
+        }).join('')}</div>` : `
+          <div class="nb-empty-box">
+            <p>这个知识点下还没有错题记录。</p>
+            <button type="button" class="nb-btn-primary" data-new-wrong>＋ 记第一道错题</button>
+          </div>
+        `}
+      </section>
+    `;
+  }
+
+  function directoryButton(label, action, id = '', disabled = false) {
+    return `<button type="button" class="${action.startsWith('delete-') ? 'sc-danger' : ''}" data-dir-action="${action}" data-dir-id="${escape(id)}" ${disabled ? 'disabled' : ''}>${escape(label)}</button>`;
+  }
+
+  function directoryMoveForm(d, t) {
+    const movingTopic = d.kind === 'move-topic';
+    const name = movingTopic ? t.name : d.id;
+    const source = movingTopic ? t.subject + ' / ' + t.name : d.id;
+    const destination = movingTopic ? d.target : null;
+    const siblings = movingTopic
+      ? topics.filter(x => x.subject === destination && x.id !== d.id)
+      : subjects.filter(x => x !== d.id).map(s => ({ id: s, name: s }));
+    return `
+      <div style="font-size:13px;color:var(--nb-muted)">正在移动${movingTopic ? '章节' : '科目'}：<strong style="color:var(--nb-text)">${escape(name)}</strong>（当前：${escape(source)}）</div>
+      ${movingTopic ? `<div class="nb-field"><label>移动到科目</label><select name="target" data-move-target>${subjectOptions(destination)}</select></div>` : ''}
+      <div class="nb-field"><label>放置位置</label><select name="before">${siblings.map(x => `<option value="${escape(x.id)}" ${d.before === x.id ? 'selected' : ''}>在「${escape(x.name)}」之前</option>`).join('')}<option value="" ${!d.before ? 'selected' : ''}>放在末尾</option></select></div>
+    `;
+  }
+
+  function directoryView() {
+    const d = state.directory;
+    const t = topics.find(x => x.id === d.id);
+    let html = `
+      <div class="nb-dir-page">
+        <div class="nb-detail-nav">
+          <button type="button" class="nb-text-btn" data-dir-action="${d.kind === 'list' ? 'close' : 'list'}">← ${d.kind === 'list' ? '返回章节' : '返回目录管理'}</button>
+          ${d.kind === 'list' ? `<div class="nb-dir-actions">${directoryButton('＋ 新增科目', 'new-subject')}${directoryButton('＋ 新增章节', 'new-topic')}</div>` : ''}
+        </div>
+        <h1 style="font-size:20px;font-weight:700">${d.kind === 'list' ? '管理科目与章节' : d.kind.startsWith('move-') ? '调整顺序与归属' : d.kind === 'subject' ? (d.id ? '修改科目名称' : '新增科目') : d.kind === 'topic' ? (d.id ? '修改章节' : '新增章节') : '删除分类'}</h1>
+    `;
+
+    if (d.kind === 'list') {
+      if (undoDirectory) {
+        html += `<div class="nb-dir-notice"><span>${undoDirectory.operation === 'move' ? '目录位置已更新。' : '分类已删除，原有内容已迁移保留。'}</span><div class="nb-dir-actions">${directoryButton('撤销上一步', 'undo')}</div></div>`;
+      }
+      subjects.forEach(sub => {
+        const children = topics.filter(x => x.subject === sub);
+        html += `<section class="nb-dir-group"><div class="nb-dir-sub-row"><h2>${escape(sub)}</h2><div class="nb-dir-actions">${directoryButton('＋章节', 'new-topic', sub)}${directoryButton('改名', 'edit-subject', sub)}${directoryButton('移动', 'move-subject', sub)}${directoryButton('删除', 'delete-subject', sub)}</div></div>`;
+        children.forEach(tp => {
+          html += `<div class="nb-dir-topic-row"><span>${escape(tp.name)}</span><div class="nb-dir-actions">${directoryButton('修改', 'edit-topic', tp.id)}${directoryButton('移动', 'move-topic', tp.id)}${directoryButton('删除', 'delete-topic', tp.id)}</div></div>`;
+        });
+        if (!children.length) html += `<div style="padding-top:8px;font-size:12px;color:var(--nb-muted)">暂无章节</div>`;
+        html += `</section>`;
+      });
+      return html + `</div>`;
+    }
+
+    html += `<form id="sc-directory-form" class="nb-dir-form">`;
+    if (d.kind.startsWith('move-')) html += directoryMoveForm(d, t);
+    else if (d.kind === 'subject') html += `<div class="nb-field"><label>科目名称</label><input name="name" required maxlength="60" value="${escape(d.id || '')}" placeholder="例如：数量关系"></div>`;
+    else if (d.kind === 'topic') html += `<div class="nb-field"><label>章节名称</label><input name="name" required maxlength="60" value="${escape(t?.name || '')}" placeholder="例如：比重问题"></div><div class="nb-field"><label>所属科目</label><select name="subject">${subjectOptions(t?.subject || d.subject || subjects[0])}</select></div>`;
+    else if (d.kind === 'delete-topic' && t) {
+      const used = notes.some(n => n.topic === t.id) || questions.some(q => q.topic === t.id);
+      const targets = orderedTopics().filter(x => x.id !== t.id);
+      html += `<p style="font-size:13px;color:var(--nb-warn)">确认删除章节「${escape(t.name)}」？${used ? '请选择将其下知识点与错题迁入的目标章节：' : '该章节下没有内容，可直接删除。'}</p>`;
+      if (used) {
+        html += targets.length
+          ? `<div class="nb-field"><label>将内容迁移到</label><select name="target" required><option value="">请选择目标章节</option>${targets.map(x => `<option value="${escape(x.id)}">${escape(x.subject)} / ${escape(x.name)}</option>`).join('')}</select></div>`
+          : `<p class="nb-form-error">这是唯一的章节，请先新建另一个章节后再迁移删除。</p>`;
+      }
+    } else if (d.kind === 'delete-subject') {
+      const children = topics.filter(x => x.subject === d.id);
+      html += `<p style="font-size:13px;color:var(--nb-warn)">确认删除科目「${escape(d.id)}」？${children.length ? '其下章节将整体迁入你选择的目标科目：' : '该科目下没有章节，可直接删除。'}</p>`;
+      if (children.length) {
+        html += subjects.length > 1
+          ? `<div class="nb-field"><label>将章节迁移到</label><select name="target" required><option value="">请选择目标科目</option>${subjectOptions('', d.id)}</select></div>`
+          : `<p class="nb-form-error">请至少保留一个科目。</p>`;
+      }
+    }
+    const deleting = d.kind.startsWith('delete-');
+    const blocked = (d.kind === 'delete-topic' && t && topics.length === 1 && (notes.some(n => n.topic === t.id) || questions.some(q => q.topic === t.id))) || (d.kind === 'delete-subject' && subjects.length === 1);
+    html += `<p id="sc-directory-error" class="nb-form-error" role="alert"></p><div class="nb-modal-foot"><button type="button" class="nb-btn-ghost" data-dir-action="list">取消</button><button type="button" class="${deleting ? 'nb-btn-danger' : 'nb-btn-primary'}" data-dir-save ${blocked ? 'disabled' : ''}>${deleting ? '确认删除' : d.kind.startsWith('move-') ? '确认移动' : '保存'}</button></div></form></div>`;
+    return html;
+  }
+
+  function applyDirectoryMove(d, target, before) {
+    if (d.kind === 'move-subject') {
+      if (!subjects.includes(d.id) || before === d.id || (before && !subjects.includes(before))) return '请选择有效的放置位置。';
+      const next = subjects.filter(s => s !== d.id);
+      next.splice(before ? next.indexOf(before) : next.length, 0, d.id);
+      if (next.every((s, i) => s === subjects[i])) return '目录已在这个位置，请选择其他位置。';
+      rememberDirectory('move');
+      subjects = next;
+    } else {
+      const t = topics.find(x => x.id === d.id);
+      if (!t || !subjects.includes(target)) return '请选择有效的目标科目。';
+      if (topics.some(x => x.id !== t.id && x.subject === target && x.name === t.name)) return '目标科目下已有同名主题，请先修改主题名称。';
+      if (before && !topics.some(x => x.id === before && x.id !== t.id && x.subject === target)) return '请选择目标科目中的有效位置。';
+      const next = topics.filter(x => x.id !== t.id);
+      let index = before ? next.findIndex(x => x.id === before) : next.length;
+      if (!before) {
+        const last = next.map(x => x.subject).lastIndexOf(target);
+        index = last < 0 ? next.length : last + 1;
+      }
+      next.splice(index, 0, t);
+      const oldOrder = topics.filter(x => x.subject === target);
+      if (t.subject === target && next.filter(x => x.subject === target).every((x, i) => x.id === oldOrder[i].id)) return '目录已在这个位置，请选择其他位置。';
+      rememberDirectory('move');
+      t.subject = target;
+      topics = next;
+    }
+    return '';
+  }
+
+  function directoryError(message) {
+    const el = root.querySelector('#sc-directory-error');
+    if (el) el.textContent = message;
+  }
+
+  function saveDirectory() {
+    const form = root.querySelector('#sc-directory-form');
+    if (!form || !form.reportValidity()) return;
+    const f = new FormData(form);
+    const d = state.directory;
+    const name = String(f.get('name') || '').trim();
+    const subject = String(f.get('subject') || '');
+    const target = String(f.get('target') || '');
+    const before = String(f.get('before') || '');
+    const t = topics.find(x => x.id === d.id);
+
+    if (['subject', 'topic'].includes(d.kind) && !name) return directoryError('名称不能为空。');
+    if (d.kind.startsWith('move-')) {
+      const err = applyDirectoryMove(d, target, before);
+      if (err) return directoryError(err);
+    } else if (d.kind === 'subject') {
+      if (subjects.some(s => s === name && s !== d.id)) return directoryError('已有同名科目。');
+      if (d.id) {
+        subjects[subjects.indexOf(d.id)] = name;
+        topics.filter(x => x.subject === d.id).forEach(x => { x.subject = name; });
+      } else {
+        subjects.push(name);
+      }
+    } else if (d.kind === 'topic') {
+      if (!subjects.includes(subject)) return directoryError('请选择有效科目。');
+      if (topics.some(x => x.subject === subject && x.name === name && x.id !== d.id)) return directoryError('该科目下已有同名章节。');
+      if (t) {
+        t.name = name;
+        t.subject = subject;
+      } else {
+        const created = { id: 'topic-' + Date.now().toString(36), subject, name };
+        topics.push(created);
+        state.topic = created.id;
+      }
+    } else if (d.kind === 'delete-topic' && t) {
+      const used = notes.some(n => n.topic === t.id) || questions.some(q => q.topic === t.id);
+      if (used && !topics.some(x => x.id === target && x.id !== t.id)) return directoryError('请选择迁入的目标章节。');
+      rememberDirectory();
+      notes.filter(n => n.topic === t.id).forEach(n => { n.topic = target; });
+      questions.filter(q => q.topic === t.id).forEach(q => { q.topic = target; });
+      topics = topics.filter(x => x.id !== t.id);
+      if (state.topic === t.id) state.topic = target || orderedTopics()[0]?.id || '';
+    } else if (d.kind === 'delete-subject') {
+      const children = topics.filter(x => x.subject === d.id);
+      if (subjects.length === 1) return directoryError('请至少保留一个科目。');
+      if (children.length && !subjects.some(s => s === target && s !== d.id)) return directoryError('请选择迁入的目标科目。');
+      if (children.some(tp => topics.some(x => x.subject === target && x.name === tp.name))) return directoryError('目标科目下存在同名章节，请先改名后再迁移。');
+      rememberDirectory();
+      children.forEach(tp => { tp.subject = target; });
+      subjects = subjects.filter(s => s !== d.id);
+    }
+
+    if (!d.kind.startsWith('delete-') && !d.kind.startsWith('move-')) undoDirectory = null;
+    state.directory = { kind: 'list' };
+    render();
+    persist();
+    showFeedback('目录已更新');
+  }
+
+  function rememberDirectory(operation = 'delete') {
+    undoDirectory = clone({
+      operation, subjects, topics, notes,
+      questionTopics: Object.fromEntries(questions.map(q => [q.id, q.topic])),
+      topic: state.topic,
+    });
+  }
+
+  function directoryAction(action, id) {
+    if (action === 'close') { state.directory = null; return; }
+    if (action === 'list') { state.directory = { kind: 'list' }; return; }
+    if (action === 'new-subject') { state.directory = { kind: 'subject' }; return; }
+    if (action === 'new-topic') { state.directory = { kind: 'topic', subject: id }; return; }
+    if (action === 'edit-subject' || action === 'edit-topic') { state.directory = { kind: action === 'edit-subject' ? 'subject' : 'topic', id }; return; }
+    if (action === 'move-subject') {
+      const i = subjects.indexOf(id);
+      if (i >= 0) state.directory = { kind: action, id, before: subjects[i + 1] || '' };
+      return;
+    }
+    if (action === 'move-topic') {
+      const t = topics.find(x => x.id === id);
+      if (t) {
+        const siblings = topics.filter(x => x.subject === t.subject);
+        state.directory = { kind: action, id, target: t.subject, before: siblings[siblings.indexOf(t) + 1]?.id || '' };
+      }
+      return;
+    }
+    if (action === 'delete-subject' || action === 'delete-topic') { state.directory = { kind: action, id }; return; }
+    if (action === 'undo' && undoDirectory) {
+      const u = undoDirectory;
+      subjects = u.subjects; topics = u.topics; notes = u.notes; state.topic = u.topic;
+      questions.forEach(q => { q.topic = u.questionTopics[q.id]; });
+      undoDirectory = null;
+    }
+  }
+
+  const aiUI=window.StudyAI.create({
+    root,
+    escape,
+    snapshot,
+    library: () => {
+      const docs = [];
+      for (const n of notes) {
+        const t = topics.find(x => x.id === n.topic);
+        docs.push({
+          id: 'N:' + n.id,
+          title: n.title,
+          sub: `${t ? t.subject + ' / ' + t.name : ''} · 知识点`,
+          content: [n.body, n.formula, n.tip, n.summary].filter(Boolean).join('\n'),
+        });
+      }
+      for (const w of wrongs) {
+        const n = notes.find(x => x.id === w.noteId);
+        if (!n) continue;
+        const t = topics.find(x => x.id === n.topic);
+        docs.push({
+          id: 'W:' + n.id,
+          title: '错因：' + w.reason,
+          sub: `${t ? t.name + ' / ' : ''}${n.title} · 错题复盘`,
+          content: [w.prompt, w.reason].filter(Boolean).join('\n'),
+        });
+      }
+      return docs;
+    },
+    restoreSnapshot: saved => {
+      restore(saved);
+      state.directory = null;
+      undoDirectory = null;
+      render();
+      persist(false);
+    },
+    updateSnapshotSilently: updated => {
+      restore(updated);
+      persist(false);
+    },
+    closeSettings: () => {
+      state.module = 'notes';
+      render();
+      persist(false);
+    },
+    navigate: target => {
+      if (target === 'SETTINGS') {
+        state.module = 'settings';
+        state.directory = null;
+        render();
+        return;
+      }
+      state.module = 'notes';
+      state.directory = null;
+      if (target.startsWith('N:') || target.startsWith('W:')) {
+        const noteId = target.slice(2);
+        const n = notes.find(x => x.id === noteId);
+        if (n) {
+          state.topic = n.topic;
+          state.activeNoteId = n.id;
+          state.summaryEditing = false;
+        }
+      }
+      render();
+      persist(false);
+    },
+  });
+
+  function render() {
+    root.dataset.module = state.module;
+    root.classList.toggle('sidebar-collapsed', state.sidebarCollapsed || state.module === 'settings');
+    root.classList.toggle('drawer-open', state.drawerOpen && state.module !== 'settings');
+    root.querySelector('#nb-backdrop').hidden = !(state.drawerOpen && state.module !== 'settings');
+
+    const settingsBtn = root.querySelector('[data-module="settings"]');
+    if (settingsBtn) settingsBtn.classList.toggle('active', state.module === 'settings');
+
+    renderSidebar();
+
+    const main = root.querySelector('#sc-main');
+    if (state.module === 'settings') {
+      main.innerHTML = aiUI.view();
+    } else if (state.directory) {
+      main.innerHTML = directoryView();
+    } else if (state.activeNoteId) {
+      main.innerHTML = noteDetailView();
+    } else {
+      main.innerHTML = chapterView();
+    }
+    aiUI.syncSearch();
+    aiUI.syncHeaderWidgets();
+  }
+
+  /* 弹窗操作：知识点 */
+  function openNoteModal(noteId = null) {
+    const existing = noteId ? notes.find(n => n.id === noteId) : null;
+    editingNoteId = existing ? existing.id : null;
+    root.querySelector('#nb-note-modal-title').textContent = existing ? '编辑知识点' : '新增知识点';
+    const topicSelect = root.querySelector('#nb-note-topic');
+    topicSelect.innerHTML = topicSelectOptions(existing ? existing.topic : currentTopic()?.id);
+    root.querySelector('#nb-note-title').value = existing ? existing.title : '';
+    root.querySelector('#nb-note-body').value = existing ? existing.body : '';
+    root.querySelector('#nb-note-formula').value = existing ? (existing.formula || '') : '';
+    root.querySelector('#nb-note-tip').value = existing ? (existing.tip || '') : '';
+    root.querySelector('#nb-note-modal').hidden = false;
+    setTimeout(() => root.querySelector('#nb-note-title').focus(), 30);
+  }
+
+  function closeNoteModal() {
+    root.querySelector('#nb-note-modal').hidden = true;
+    editingNoteId = null;
+  }
+
+  /* 弹窗操作：错题与截图粘贴 */
+  function updateWrongPreviewUI() {
+    const previewWrap = root.querySelector('#nb-paste-preview-wrap');
+    const emptyEl = root.querySelector('#nb-paste-empty');
+    const previewImg = root.querySelector('#nb-paste-preview');
+    let src = '';
+    if (draftWrongImage === 'KEEP' && draftExistingImageId) {
+      src = window.StudyStorage?.getImageSync(draftExistingImageId) || '';
+    } else if (draftWrongImage && draftWrongImage.startsWith('data:image/')) {
+      src = draftWrongImage;
+    }
+    emptyEl.hidden = !!src;
+    previewWrap.hidden = !src;
+    if (src) previewImg.src = src;
+  }
+
+  function openWrongModal(wrongId = null) {
+    if (!state.activeNoteId) return;
+    const existing = wrongId ? wrongs.find(w => w.id === wrongId) : null;
+    editingWrongId = existing ? existing.id : null;
+    draftExistingImageId = existing ? (existing.imageId || '') : '';
+    draftWrongImage = draftExistingImageId ? 'KEEP' : '';
+    root.querySelector('#nb-wrong-modal-title').textContent = existing ? '编辑错题' : '记一道错题';
+    root.querySelector('#nb-wrong-prompt').value = existing ? existing.prompt : '';
+    root.querySelector('#nb-wrong-reason').value = existing ? existing.reason : '';
+    root.querySelector('#nb-wrong-error').textContent = '';
+    root.querySelector('#nb-wrong-file').value = '';
+    updateWrongPreviewUI();
+    root.querySelector('#nb-wrong-modal').hidden = false;
+    setTimeout(() => root.querySelector('#nb-wrong-reason').focus(), 30);
+  }
+
+  function closeWrongModal() {
+    root.querySelector('#nb-wrong-modal').hidden = true;
+    editingWrongId = null;
+    draftWrongImage = '';
+    draftExistingImageId = '';
+  }
+
+  async function ingestWrongImageFile(file) {
+    const errEl = root.querySelector('#nb-wrong-error');
+    errEl.textContent = '';
+    try {
+      if (!window.StudyStorage) throw new Error('存储模块未就绪');
+      const { dataUrl } = await window.StudyStorage.compressImage(file);
+      draftWrongImage = dataUrl;
+      updateWrongPreviewUI();
+      showFeedback('已添加题目截图');
+    } catch (err) {
+      errEl.textContent = err.message || '处理图片失败，请重试。';
+    }
+  }
+
+  /* 快捷新增科目/章节弹窗 */
+  function openQuickDirModal(kind, defaultSubject = '') {
+    quickDirKind = kind;
+    const isSub = kind === 'subject';
+    root.querySelector('#nb-quick-dir-title').textContent = isSub ? '新增科目' : '新增章节';
+    root.querySelector('#nb-quick-dir-label').textContent = isSub ? '科目名称' : '章节名称';
+    root.querySelector('#nb-quick-dir-subject-wrap').hidden = isSub;
+    if (!isSub) {
+      root.querySelector('#nb-quick-dir-subject').innerHTML = subjectOptions(defaultSubject || currentTopic()?.subject || subjects[0]);
+    }
+    const input = root.querySelector('#nb-quick-dir-name');
+    input.value = '';
+    input.placeholder = isSub ? '例如：言语理解、数量关系' : '例如：基期与现期比重';
+    root.querySelector('#nb-quick-dir-error').textContent = '';
+    root.querySelector('#nb-quick-dir-modal').hidden = false;
+    setTimeout(() => input.focus(), 30);
+  }
+
+  function closeQuickDirModal() {
+    root.querySelector('#nb-quick-dir-modal').hidden = true;
+  }
+
+  /* 确认删除弹窗 */
+  function askConfirm(title, desc, onAccept) {
+    pendingConfirm = onAccept;
+    root.querySelector('#nb-confirm-title').textContent = title;
+    root.querySelector('#nb-confirm-desc').textContent = desc;
+    root.querySelector('#nb-confirm-modal').hidden = false;
+  }
+
+  function closeConfirm() {
+    pendingConfirm = null;
+    root.querySelector('#nb-confirm-modal').hidden = true;
+  }
+
+  /* 事件绑定 */
+  root.querySelector('#nb-paste-zone').addEventListener('click', e => {
+    if (e.target.hasAttribute('data-clear-wrong-image')) return;
+    root.querySelector('#nb-wrong-file').click();
+  });
+
+  root.querySelector('#nb-wrong-file').addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0];
+    if (file) ingestWrongImageFile(file);
+  });
+
+  window.addEventListener('paste', e => {
+    if (root.querySelector('#nb-wrong-modal').hidden) return;
+    const items = e.clipboardData?.items || [];
+    for (const item of items) {
+      if (item.type && item.type.startsWith('image/')) {
+        e.preventDefault();
+        ingestWrongImageFile(item.getAsFile());
+        break;
+      }
+    }
+  });
+
+  root.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      if (!root.querySelector('#nb-lightbox').hidden) { root.querySelector('#nb-lightbox').hidden = true; return; }
+      if (!root.querySelector('#nb-confirm-modal').hidden) { closeConfirm(); return; }
+      if (!root.querySelector('#nb-wrong-modal').hidden) { closeWrongModal(); return; }
+      if (!root.querySelector('#nb-note-modal').hidden) { closeNoteModal(); return; }
+      if (!root.querySelector('#nb-quick-dir-modal').hidden) { closeQuickDirModal(); return; }
+      if (state.drawerOpen) { state.drawerOpen = false; render(); return; }
+    }
+    const card = e.target.closest('[data-open-note]');
+    if (card && (e.key === 'Enter' || e.key === ' ') && !e.target.closest('button')) {
+      e.preventDefault();
+      state.activeNoteId = card.dataset.openNote;
+      state.summaryEditing = false;
+      render();
+      persist(false);
+    }
+  });
+
+  root.addEventListener('click', e => {
+    const cardHit = e.target.closest('[data-open-note]');
+    if (cardHit && !e.target.closest('button')) {
+      state.activeNoteId = cardHit.dataset.openNote;
+      state.summaryEditing = false;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      render();
+      persist(false);
+      return;
+    }
+
+    const zoomImg = e.target.closest('[data-zoom-wrong]');
+    if (zoomImg) {
+      const w = wrongs.find(x => x.id === zoomImg.dataset.zoomWrong);
+      const src = w?.imageId ? window.StudyStorage?.getImageSync(w.imageId) : '';
+      if (src) {
+        root.querySelector('#nb-lightbox-img').src = src;
+        root.querySelector('#nb-lightbox').hidden = false;
+      }
+      return;
+    }
+
+    if (e.target.closest('[data-close-lightbox]')) {
+      root.querySelector('#nb-lightbox').hidden = true;
+      return;
+    }
+    if (e.target.closest('[data-close-drawer]')) {
+      state.drawerOpen = false;
+      render();
+      return;
+    }
+
+    const b = e.target.closest('button');
+    if (!b || !root.contains(b) || b.type === 'submit') return;
+    const d = b.dataset;
+
+    if (b.hasAttribute('data-toggle-drawer')) {
+      if (state.module === 'settings') state.module = 'notes';
+      if (window.innerWidth >= 1024) state.sidebarCollapsed = !state.sidebarCollapsed;
+      else state.drawerOpen = !state.drawerOpen;
+      render();
+      return;
+    }
+    if (b.hasAttribute('data-go-chapter')) {
+      state.module = 'notes';
+      state.directory = null;
+      state.activeNoteId = null;
+      render();
+      persist(false);
+      return;
+    }
+    if (d.module === 'settings') {
+      state.module = state.module === 'settings' ? 'notes' : 'settings';
+      state.drawerOpen = false;
+      render();
+      persist(false);
+      return;
+    }
+    if (d.topic) {
+      state.module = 'notes';
+      state.topic = d.topic;
+      state.activeNoteId = null;
+      state.directory = null;
+      state.summaryEditing = false;
+      state.drawerOpen = false;
+      render();
+      persist(false);
+      return;
+    }
+    if (b.hasAttribute('data-back-chapter')) {
+      state.activeNoteId = null;
+      state.summaryEditing = false;
+      render();
+      persist(false);
+      return;
+    }
+    if (b.hasAttribute('data-quick-subject')) {
+      openQuickDirModal('subject');
+      return;
+    }
+    if (d.quickTopic !== undefined) {
+      openQuickDirModal('topic', d.quickTopic);
+      return;
+    }
+    if (b.hasAttribute('data-close-quick-dir')) {
+      closeQuickDirModal();
+      return;
+    }
+    if (d.directory) {
+      state.module = 'notes';
+      state.directory = { kind: 'list' };
+      state.drawerOpen = false;
+      render();
+      return;
+    }
+    if (d.dirAction) {
+      directoryAction(d.dirAction, d.dirId);
+      render();
+      persist();
+      return;
+    }
+    if (b.hasAttribute('data-dir-save')) {
+      saveDirectory();
+      return;
+    }
+    if (b.hasAttribute('data-new-note')) {
+      openNoteModal();
+      return;
+    }
+    if (d.editNote) {
+      openNoteModal(d.editNote);
+      return;
+    }
+    if (b.hasAttribute('data-close-note-modal')) {
+      closeNoteModal();
+      return;
+    }
+    if (d.deleteNote) {
+      const target = notes.find(n => n.id === d.deleteNote);
+      if (!target) return;
+      const wCount = wrongs.filter(w => w.noteId === target.id).length;
+      askConfirm(
+        `删除「${target.title}」？`,
+        wCount ? `该知识点及其下挂载的 ${wCount} 道错题记录将一并删除，操作不可恢复。` : '删除后无法恢复。',
+        async () => {
+          const removedWrongs = wrongs.filter(w => w.noteId === target.id);
+          for (const rw of removedWrongs) {
+            if (rw.imageId) await window.StudyStorage?.deleteImage(rw.imageId);
+          }
+          wrongs = wrongs.filter(w => w.noteId !== target.id);
+          notes = notes.filter(n => n.id !== target.id);
+          if (state.activeNoteId === target.id) state.activeNoteId = null;
+          render();
+          persist();
+          showFeedback('已删除知识点');
+        }
+      );
+      return;
+    }
+    if (b.hasAttribute('data-toggle-summary')) {
+      state.summaryEditing = !state.summaryEditing;
+      render();
+      if (state.summaryEditing) {
+        setTimeout(() => root.querySelector('#nb-summary-input')?.focus(), 30);
+      }
+      return;
+    }
+    if (b.hasAttribute('data-cancel-summary')) {
+      state.summaryEditing = false;
+      render();
+      return;
+    }
+    if (b.hasAttribute('data-new-wrong')) {
+      openWrongModal();
+      return;
+    }
+    if (d.editWrong) {
+      openWrongModal(d.editWrong);
+      return;
+    }
+    if (b.hasAttribute('data-close-wrong-modal')) {
+      closeWrongModal();
+      return;
+    }
+    if (b.hasAttribute('data-clear-wrong-image')) {
+      draftWrongImage = '';
+      root.querySelector('#nb-wrong-file').value = '';
+      updateWrongPreviewUI();
+      return;
+    }
+    if (d.deleteWrong) {
+      const target = wrongs.find(w => w.id === d.deleteWrong);
+      if (!target) return;
+      askConfirm('删除这道错题？', '删除后无法恢复。', async () => {
+        if (target.imageId) await window.StudyStorage?.deleteImage(target.imageId);
+        wrongs = wrongs.filter(w => w.id !== target.id);
+        render();
+        persist();
+        showFeedback('已删除错题');
+      });
+      return;
+    }
+    if (b.hasAttribute('data-cancel-confirm')) {
+      closeConfirm();
+      return;
+    }
+    if (b.hasAttribute('data-accept-confirm')) {
+      const fn = pendingConfirm;
+      closeConfirm();
+      if (fn) fn();
+    }
+  });
+
+  root.addEventListener('change', e => {
+    if (e.target.hasAttribute('data-move-target') && state.directory?.kind === 'move-topic') {
+      state.directory.target = e.target.value;
+      state.directory.before = '';
+      render();
+    }
+  });
+
+  root.addEventListener('submit', async e => {
+    if (e.target.id === 'sc-directory-form') {
+      e.preventDefault();
+      saveDirectory();
+      return;
+    }
+    if (e.target.id === 'nb-quick-dir-form') {
+      e.preventDefault();
+      const errEl = root.querySelector('#nb-quick-dir-error');
+      const name = root.querySelector('#nb-quick-dir-name').value.trim();
+      if (!name) { errEl.textContent = '名称不能为空。'; return; }
+      if (quickDirKind === 'subject') {
+        if (subjects.includes(name)) { errEl.textContent = '已有同名科目。'; return; }
+        subjects.push(name);
+        closeQuickDirModal();
+        render();
+        persist();
+        showFeedback('已新增科目');
+      } else {
+        const sub = root.querySelector('#nb-quick-dir-subject').value;
+        if (topics.some(t => t.subject === sub && t.name === name)) {
+          errEl.textContent = '该科目下已有同名章节。';
+          return;
+        }
+        const created = { id: 'topic-' + Date.now().toString(36), subject: sub, name };
+        topics.push(created);
+        state.module = 'notes';
+        state.topic = created.id;
+        state.activeNoteId = null;
+        state.directory = null;
+        state.drawerOpen = false;
+        closeQuickDirModal();
+        render();
+        persist();
+        showFeedback('已新增章节');
+      }
+      return;
+    }
+    if (e.target.id === 'nb-note-form') {
+      e.preventDefault();
+      const topicId = root.querySelector('#nb-note-topic').value;
+      const title = root.querySelector('#nb-note-title').value.trim();
+      const body = root.querySelector('#nb-note-body').value.trim();
+      const formula = root.querySelector('#nb-note-formula').value.trim();
+      const tip = root.querySelector('#nb-note-tip').value.trim();
+      if (!title || !body) return;
+
+      if (editingNoteId) {
+        const target = notes.find(n => n.id === editingNoteId);
+        if (target) {
+          target.topic = topicId;
+          target.title = title;
+          target.body = body;
+          target.formula = formula;
+          target.tip = tip;
+          state.topic = topicId;
+        }
+      } else {
+        const created = {
+          id: 'n' + Date.now().toString(36),
+          date: todayStr(),
+          topic: topicId,
+          title, body, formula, tip,
+          summary: '', qids: [],
+        };
+        notes.push(created);
+        state.topic = topicId;
+      }
+      closeNoteModal();
+      render();
+      persist();
+      showFeedback('知识点已保存');
+      return;
+    }
+    if (e.target.id === 'nb-summary-form') {
+      e.preventDefault();
+      const n = notes.find(x => x.id === state.activeNoteId);
+      if (!n) return;
+      n.summary = root.querySelector('#nb-summary-input').value.trim();
+      state.summaryEditing = false;
+      render();
+      persist();
+      showFeedback('复盘总结已保存');
+      return;
+    }
+    if (e.target.id === 'nb-wrong-form') {
+      e.preventDefault();
+      if (!state.activeNoteId) return;
+      const prompt = root.querySelector('#nb-wrong-prompt').value.trim();
+      const reason = root.querySelector('#nb-wrong-reason').value.trim();
+      const errEl = root.querySelector('#nb-wrong-error');
+      const hasImage = draftWrongImage === 'KEEP' || (draftWrongImage && draftWrongImage.startsWith('data:image/'));
+      if (!reason) {
+        errEl.textContent = '请填写错因。';
+        return;
+      }
+      if (!prompt && !hasImage) {
+        errEl.textContent = '请粘贴一张题目截图，或填写一句题目简述。';
+        return;
+      }
+
+      const existing = editingWrongId ? wrongs.find(w => w.id === editingWrongId) : null;
+      let finalImageId = existing ? (existing.imageId || '') : '';
+      let finalCloudFileId = existing ? (existing.cloudFileId || '') : '';
+
+      if (draftWrongImage && draftWrongImage.startsWith('data:image/')) {
+        if (finalImageId) await window.StudyStorage?.deleteImage(finalImageId);
+        finalImageId = 'img_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+        finalCloudFileId = '';
+        await window.StudyStorage?.putImage(finalImageId, draftWrongImage);
+      } else if (draftWrongImage === '') {
+        if (finalImageId) await window.StudyStorage?.deleteImage(finalImageId);
+        finalImageId = '';
+        finalCloudFileId = '';
+      }
+
+      const now = Date.now();
+      if (existing) {
+        existing.prompt = prompt;
+        existing.reason = reason;
+        existing.imageId = finalImageId;
+        existing.cloudFileId = finalCloudFileId;
+        existing.updatedAt = now;
+      } else {
+        wrongs.push({
+          id: 'w' + now.toString(36),
+          noteId: state.activeNoteId,
+          prompt,
+          reason,
+          imageId: finalImageId,
+          cloudFileId: '',
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
+
+      closeWrongModal();
+      render();
+      persist();
+      showFeedback('错题已保存');
+    }
+  });
+
+  render();
+  aiUI.init(render);
+  if (window.StudyStorage) {
+    window.StudyStorage.init().then(idbSaved => {
+      if (idbSaved) restore(idbSaved);
+      render();
+    }).catch(() => {});
+  }
+})();
+</script>
+</body></html>
