@@ -61,12 +61,18 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
         <input id="nb-note-title" name="title" maxlength="80" required placeholder="例如：基期量计算">
       </div>
       <div class="nb-field">
-        <label for="nb-note-body">学习总结</label>
-        <textarea id="nb-note-body" name="body" rows="4" maxlength="2000" required placeholder="记录核心思路、判定特征与解题方法…"></textarea>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px">
+          <label for="nb-note-body" style="margin:0">学习总结</label>
+          <button type="button" class="nb-side-link" data-insert-frac="nb-note-body">＋ 插入上下分式</button>
+        </div>
+        <textarea id="nb-note-body" name="body" rows="5" maxlength="3000" required placeholder="记录核心思路与公式，输入 \frac{分子}{分母} 自动显示为上下分数结构…"></textarea>
       </div>
       <div class="nb-field">
-        <label for="nb-note-formula">公式 / 结论（选填）</label>
-        <input id="nb-note-formula" name="formula" maxlength="300" placeholder="例如：基期量 ＝ 现期量 ÷（1 ＋ 增长率）">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px">
+          <label for="nb-note-formula" style="margin:0">核心公式速览（选填）</label>
+          <button type="button" class="nb-side-link" data-insert-frac="nb-note-formula">＋ 插入上下分式</button>
+        </div>
+        <input id="nb-note-formula" name="formula" maxlength="500" placeholder="例如：基期量 ＝ \frac{现期量}{1＋r}">
       </div>
       <div class="nb-field">
         <label for="nb-note-tip">易错提醒（选填）</label>
@@ -581,21 +587,42 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
 }
 #study-directory .nb-note-body {
   font-size: 14px;
-  line-height: 1.75;
+  line-height: 1.95;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: color-mix(in srgb, var(--nb-text) 92%, transparent);
 }
 #study-directory .nb-formula {
   margin-top: 10px;
-  padding: 8px 12px;
+  padding: 10px 14px;
   border-radius: 6px;
   background: var(--nb-side);
   border-left: 2px solid var(--nb-primary);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12.5px;
-  line-height: 1.6;
+  font-size: 13.5px;
+  line-height: 2.05;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+/* 上下分式排版（零外部依赖，离线秒开） */
+#study-directory .nb-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  margin: 3px 4px;
+  line-height: 1.25;
+  font-size: .92em;
+}
+#study-directory .nb-frac > .nb-num {
+  padding: 0 5px 2px;
+  border-bottom: 1.25px solid currentColor;
+  text-align: center;
+  white-space: nowrap;
+}
+#study-directory .nb-frac > .nb-den {
+  padding: 2px 5px 0;
+  text-align: center;
+  white-space: nowrap;
 }
 #study-directory .nb-tip {
   margin-top: 8px;
@@ -1036,6 +1063,16 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   }[c]));
 
+  function formatMath(raw) {
+    let html = escape(raw);
+    for (let i = 0; i < 4; i++) {
+      const next = html.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, '<span class="nb-frac"><span class="nb-num">$1</span><span class="nb-den">$2</span></span>');
+      if (next === html) break;
+      html = next;
+    }
+    return html;
+  }
+
   function todayStr() {
     const d = new Date();
     const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -1277,9 +1314,9 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
                 <button type="button" class="nb-text-btn danger" data-delete-note="${escape(n.id)}">删除</button>
               </div>
             </div>
-            <p class="nb-note-body">${escape(n.body)}</p>
-            ${n.formula ? `<div class="nb-formula">${escape(n.formula)}</div>` : ''}
-            ${n.tip ? `<p class="nb-tip">易错提醒：${escape(n.tip)}</p>` : ''}
+            <div class="nb-note-body">${formatMath(n.body)}</div>
+            ${n.formula ? `<div class="nb-formula">${formatMath(n.formula)}</div>` : ''}
+            ${n.tip ? `<div class="nb-tip">易错提醒：${formatMath(n.tip)}</div>` : ''}
           </article>
         `;
       }).join('')}</div>` : `
@@ -1312,9 +1349,9 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
 
       <section class="nb-detail-note">
         <h1>${escape(n.title)}</h1>
-        <p class="nb-note-body">${escape(n.body)}</p>
-        ${n.formula ? `<div class="nb-formula">${escape(n.formula)}</div>` : ''}
-        ${n.tip ? `<p class="nb-tip">易错提醒：${escape(n.tip)}</p>` : ''}
+        <div class="nb-note-body">${formatMath(n.body)}</div>
+        ${n.formula ? `<div class="nb-formula">${formatMath(n.formula)}</div>` : ''}
+        ${n.tip ? `<div class="nb-tip">易错提醒：${formatMath(n.tip)}</div>` : ''}
       </section>
 
       <section class="nb-review-sec">
@@ -1335,7 +1372,7 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
               <button type="submit" class="nb-btn-primary">保存总结</button>
             </div>
           </form>
-        ` : (n.summary ? `<div class="nb-summary-box"><span>复盘总结：</span>${escape(n.summary)}</div>` : '')}
+        ` : (n.summary ? `<div class="nb-summary-box"><span>复盘总结：</span>${formatMath(n.summary)}</div>` : '')}
 
         ${list.length ? `<div class="nb-wrongs-stack">${list.map(w => {
           const imgSrc = w.imageId && storage ? storage.getImageSync(w.imageId) : '';
@@ -1344,7 +1381,7 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
               <div class="nb-wrong-body">
                 ${w.prompt ? `<div class="nb-wrong-prompt">${escape(w.prompt)}</div>` : ''}
                 ${imgSrc ? `<div><img class="nb-wrong-img" src="${escape(imgSrc)}" alt="题目截图" data-zoom-wrong="${escape(w.id)}"></div>` : ''}
-                <div class="nb-wrong-reason">错因：${escape(w.reason)}</div>
+                <div class="nb-wrong-reason">错因：${formatMath(w.reason)}</div>
               </div>
               <div class="nb-wrong-ops">
                 <button type="button" class="nb-text-btn" data-edit-wrong="${escape(w.id)}">编辑</button>
@@ -1927,6 +1964,18 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
     }
     if (b.hasAttribute('data-dir-save')) {
       saveDirectory();
+      return;
+    }
+    if (d.insertFrac) {
+      const input = root.querySelector('#' + d.insertFrac);
+      if (input) {
+        const start = input.selectionStart ?? input.value.length;
+        const end = input.selectionEnd ?? input.value.length;
+        const tpl = '\\frac{分子}{分母}';
+        input.value = input.value.slice(0, start) + tpl + input.value.slice(end);
+        input.focus();
+        input.setSelectionRange(start + 6, start + 8);
+      }
       return;
     }
     if (b.hasAttribute('data-new-note')) {

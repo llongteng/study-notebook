@@ -1,5 +1,5 @@
 /* 离线优先 Service Worker：首次打开缓存壳资源，平时不开代理也能秒开；有新版本时绕过 HTTP 缓存更新。 */
-const CACHE_NAME = 'study-notebook-shell-v8';
+const CACHE_NAME = 'study-notebook-shell-v9';
 const SHELL_ASSETS = [
   './',
   './index.html',
