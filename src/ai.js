@@ -324,6 +324,7 @@ window.StudyAI = {
             <div class="sa-actions">
               <button type="button" class="sa-btn-secondary" data-sa-action="export" ${busy ? 'disabled' : ''}>导出完整备份</button>
               <label class="sa-btn-secondary sa-import-label">导入备份文件<input type="file" id="sa-import" accept="application/json,.json"></label>
+              <button type="button" class="sa-btn-secondary" data-sa-action="force-reload-app" ${busy ? 'disabled' : ''}>刷新应用版本</button>
             </div>
             ${importing ? `
               <div class="sa-confirm-box">
@@ -340,10 +341,20 @@ window.StudyAI = {
       `;
     }
 
+    function showToast(msg) {
+      const fb = root.querySelector('#sc-feedback');
+      if (!fb || !msg) return;
+      fb.textContent = msg;
+      setTimeout(() => { if (fb.textContent === msg) fb.textContent = ''; }, 3200);
+    }
+
     async function action(task) {
       if (busy) return;
       busy = true; error = ''; notice = ''; draw();
-      try { await task(); } catch (e) { error = e.message || '操作失败，请重试。'; }
+      try { await task(); } catch (e) {
+        error = e.message || '操作失败，请重试。';
+        showToast(error);
+      }
       finally { busy = false; draw(); }
     }
 
@@ -364,11 +375,14 @@ window.StudyAI = {
     });
 
     document.addEventListener('click', event => {
-      if (searchOpen && !event.target.closest('.sa-search-wrap')) {
+      const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+      const searchWrap = el('.sa-search-wrap');
+      const syncWrap = el('.sa-sync-wrap');
+      if (searchOpen && searchWrap && !path.includes(searchWrap) && !searchWrap.contains(event.target)) {
         searchOpen = false;
         syncSearch();
       }
-      if (syncPopoverOpen && !event.target.closest('.sa-sync-wrap')) {
+      if (syncPopoverOpen && syncWrap && !path.includes(syncWrap) && !syncWrap.contains(event.target)) {
         syncPopoverOpen = false;
         syncHeaderWidgets();
       }
@@ -548,6 +562,18 @@ window.StudyAI = {
         clearingGithub = false;
         cloudConfirmPull = null;
         notice = '已清除此设备上的 GitHub 同步配置。';
+      } else if (a === 'force-reload-app') {
+        return action(async () => {
+          if ('serviceWorker' in navigator) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map(r => r.unregister()));
+          }
+          if (typeof caches !== 'undefined') {
+            const keys = await caches.keys();
+            await Promise.all(keys.map(k => caches.delete(k)));
+          }
+          location.reload();
+        });
       } else if (a === 'cloud-upload') {
         return action(async () => {
           if (!cloud()) throw new Error('同步模块未加载。');
@@ -555,7 +581,9 @@ window.StudyAI = {
           if (res?.snapshot && updateSnapshotSilently) {
             updateSnapshotSilently(res.snapshot);
           }
+          syncPopoverOpen = false;
           notice = '已同步上传至 GitHub 仓库。';
+          showToast(notice);
         });
       } else if (a === 'cloud-pull') {
         return action(async () => {
@@ -572,12 +600,14 @@ window.StudyAI = {
           await applyPulledData(validated.snapshot, res.cloudDoc);
           syncPopoverOpen = false;
           notice = '已从 GitHub 拉取最新大纲与错题截图。';
+          showToast(notice);
         });
       } else if (a === 'cloud-confirm-pull') {
         return action(async () => {
           if (!cloudConfirmPull) throw new Error('没有待确认的云端数据。');
           await applyPulledData(cloudConfirmPull.snapshot, cloudConfirmPull.cloudDoc);
           notice = '已用 GitHub 云端数据更新当前设备。';
+          showToast(notice);
         });
       } else if (a === 'cloud-cancel-pull') {
         cloudConfirmPull = null;

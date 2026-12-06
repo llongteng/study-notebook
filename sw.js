@@ -1,5 +1,5 @@
-/* 离线优先 Service Worker：首次打开缓存壳资源，平时不开代理/断网也能在手机与 iPad 秒开。 */
-const CACHE_NAME = 'study-notebook-shell-v4';
+/* 离线优先 Service Worker：首次打开缓存壳资源，平时不开代理也能秒开；有新版本时绕过 HTTP 缓存更新。 */
+const CACHE_NAME = 'study-notebook-shell-v5';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -13,17 +13,28 @@ const SHELL_ASSETS = [
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(SHELL_ASSETS))
+      .then(cache => Promise.all(
+        SHELL_ASSETS.map(asset =>
+          fetch(new Request(asset, { cache: 'reload' })).then(resp => {
+            if (!resp.ok) throw new Error('Failed to fetch ' + asset);
+            return cache.put(asset, resp);
+          })
+        )
+      ))
       .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)));
+    await self.clients.claim();
+    const windowClients = await self.clients.matchAll({ type: 'window' });
+    for (const client of windowClients) {
+      try { await client.navigate(client.url); } catch (_) {}
+    }
+  })());
 });
 
 self.addEventListener('fetch', event => {
@@ -49,10 +60,10 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // 线上静态站（如 GitHub Pages）：缓存优先秒开，后台静默更新，不开梯子也不卡白屏
+  // 线上静态站：缓存优先秒开，后台绕过浏览器缓存静默更新
   event.respondWith(
     caches.match(req).then(cached => {
-      const networkFetch = fetch(req).then(resp => {
+      const networkFetch = fetch(new Request(req, { cache: 'no-cache' })).then(resp => {
         if (resp && resp.ok) {
           const copy = resp.clone();
           caches.open(CACHE_NAME).then(c => c.put(req, copy));
