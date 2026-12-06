@@ -173,7 +173,9 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
   --nb-ok: #15803d;
   color: var(--nb-text);
   background: var(--nb-bg);
-  min-height: 100dvh;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
@@ -246,8 +248,8 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
 
 /* 顶栏 */
 #study-directory .nb-topbar {
-  position: sticky;
-  top: 0;
+  flex-shrink: 0;
+  position: relative;
   z-index: 30;
   display: flex;
   align-items: center;
@@ -305,12 +307,17 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
 /* 主体布局与侧边栏 / 抽屉 */
 #study-directory .nb-workspace {
   flex: 1;
+  min-height: 0;
+  overflow: hidden;
   display: flex;
   position: relative;
   min-width: 0;
 }
 #study-directory .nb-sidebar {
   width: 240px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
   flex-shrink: 0;
   border-right: 1px solid var(--nb-border);
   background: var(--nb-side);
@@ -349,7 +356,10 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
 }
 #study-directory .nb-side-tree {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -438,14 +448,21 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
   }
 }
 
-/* 主内容区 */
+/* 主内容区（独立滚动窗口） */
 #study-directory .nb-main {
   flex: 1;
   min-width: 0;
-  max-width: 780px;
-  width: 100%;
-  margin: 0 auto;
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding: 24px 28px calc(48px + env(safe-area-inset-bottom, 0px));
+}
+#study-directory .nb-main > * {
+  max-width: 760px;
+  margin-left: auto;
+  margin-right: auto;
 }
 @media (max-width: 640px) {
   #study-directory .nb-main {
@@ -1191,6 +1208,7 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
 
   function renderSidebar() {
     const el = root.querySelector('#sc-sidebar');
+    const prevScroll = el.querySelector('.nb-side-tree')?.scrollTop || 0;
     let html = `
       <div class="nb-side-head">
         <span>章节目录</span>
@@ -1223,6 +1241,8 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
     }
     html += `</nav>`;
     el.innerHTML = html;
+    const tree = el.querySelector('.nb-side-tree');
+    if (tree && prevScroll) tree.scrollTop = prevScroll;
   }
 
   function chapterView() {
@@ -1807,8 +1827,8 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
     if (cardHit && !e.target.closest('button')) {
       state.activeNoteId = cardHit.dataset.openNote;
       state.summaryEditing = false;
-      window.scrollTo({ top: 0, behavior: 'smooth' });
       render();
+      root.querySelector('#sc-main')?.scrollTo({ top: 0 });
       persist(false);
       return;
     }
@@ -1868,6 +1888,7 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
       state.summaryEditing = false;
       state.drawerOpen = false;
       render();
+      root.querySelector('#sc-main')?.scrollTo({ top: 0 });
       persist(false);
       return;
     }
@@ -1875,6 +1896,7 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
       state.activeNoteId = null;
       state.summaryEditing = false;
       render();
+      root.querySelector('#sc-main')?.scrollTo({ top: 0 });
       persist(false);
       return;
     }
