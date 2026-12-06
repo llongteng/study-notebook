@@ -151,7 +151,7 @@ window.StudyAI = {
       if (!p || !Array.isArray(p.subjects) || !p.subjects.length || !p.subjects.every(validText) || new Set(p.subjects).size !== p.subjects.length) {
         throw new Error('备份文件缺少有效的科目目录。');
       }
-      if (!Array.isArray(p.topics) || !p.topics.length || !p.topics.every(t => t && /^[a-zA-Z0-9_-]+$/.test(t.id) && validText(t.name) && p.subjects.includes(t.subject)) || new Set(p.topics.map(t => t.id)).size !== p.topics.length) {
+      if (!Array.isArray(p.topics) || !p.topics.every(t => t && /^[a-zA-Z0-9_-]+$/.test(t.id) && validText(t.name) && p.subjects.includes(t.subject)) || new Set(p.topics.map(t => t.id)).size !== p.topics.length) {
         throw new Error('备份文件缺少有效的章节目录。');
       }
       if (!Array.isArray(p.notes) || !p.notes.every(n => n && /^[a-zA-Z0-9_-]+$/.test(n.id) && typeof n.title === 'string' && typeof n.body === 'string' && p.topics.some(t => t.id === n.topic))) {

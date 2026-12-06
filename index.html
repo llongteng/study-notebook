@@ -1035,48 +1035,7 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
     '常识判断',
     '申论',
   ];
-  let topics = [
-    { id: 'pol_thought', subject: '政治理论', name: '党的创新理论' },
-    { id: 'pol_marx', subject: '政治理论', name: '马克思主义基本原理' },
-    { id: 'pol_meeting', subject: '政治理论', name: '重要会议与重磅文件' },
-    { id: 'pol_current', subject: '政治理论', name: '时政热点与方针政策' },
-
-    { id: 'ver_fill', subject: '言语理解', name: '逻辑填空' },
-    { id: 'ver_main', subject: '言语理解', name: '中心理解' },
-    { id: 'ver_detail', subject: '言语理解', name: '细节判断' },
-    { id: 'ver_order', subject: '言语理解', name: '语句表达（排序·填空·接语）' },
-    { id: 'ver_article', subject: '言语理解', name: '篇章阅读' },
-
-    { id: 'jud_graphic', subject: '判断推理', name: '图形推理' },
-    { id: 'jud_define', subject: '判断推理', name: '定义判断' },
-    { id: 'jud_analogy', subject: '判断推理', name: '类比推理' },
-    { id: 'jud_logic', subject: '判断推理', name: '逻辑判断' },
-
-    { id: 'dat_calc', subject: '资料分析', name: '速算技巧与统计术语' },
-    { id: 'dat_growth', subject: '资料分析', name: '基期现期与增长率' },
-    { id: 'dat_amount', subject: '资料分析', name: '增长量计算与比较' },
-    { id: 'dat_ratio', subject: '资料分析', name: '比重问题（现期·基期·两期）' },
-    { id: 'dat_avg', subject: '资料分析', name: '平均数与倍数问题' },
-    { id: 'dat_comp', subject: '资料分析', name: '综合分析与材料避坑' },
-
-    { id: 'qua_method', subject: '数量关系', name: '代入排除·数字特性·方程法' },
-    { id: 'qua_work', subject: '数量关系', name: '工程问题与行程问题' },
-    { id: 'qua_profit', subject: '数量关系', name: '经济利润与溶液问题' },
-    { id: 'qua_perm', subject: '数量关系', name: '排列组合与概率问题' },
-    { id: 'qua_set', subject: '数量关系', name: '容斥原理与最值问题' },
-    { id: 'qua_geo', subject: '数量关系', name: '几何问题与周期年龄' },
-
-    { id: 'com_law', subject: '常识判断', name: '法律常识（宪法·行政·民刑）' },
-    { id: 'com_econ', subject: '常识判断', name: '经济与管理常识' },
-    { id: 'com_hist', subject: '常识判断', name: '历史人文与传统文化' },
-    { id: 'com_sci', subject: '常识判断', name: '科技生活与地理国情' },
-
-    { id: 'ess_sum', subject: '申论', name: '单一题（归纳概括）' },
-    { id: 'ess_ana', subject: '申论', name: '综合题（词句解释·评论启示）' },
-    { id: 'ess_sol', subject: '申论', name: '提出对策题' },
-    { id: 'ess_doc', subject: '申论', name: '公文写作（贯彻执行）' },
-    { id: 'ess_big', subject: '申论', name: '文章写作（大作文立意与素材）' },
-  ];
+  let topics = [];
   const questions = [];
   const initialNotes = [];
   const initialWrongs = [];
@@ -1085,7 +1044,7 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
   let wrongs = clone(initialWrongs);
   let state = {
     module: 'notes',
-    topic: 'pol_thought',
+    topic: '',
     activeNoteId: null,
     summaryEditing: false,
     directory: null,
@@ -1124,7 +1083,7 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
     if (
       Array.isArray(p.subjects) && p.subjects.length && p.subjects.every(validText) &&
       new Set(p.subjects).size === p.subjects.length &&
-      Array.isArray(p.topics) && p.topics.length &&
+      Array.isArray(p.topics) &&
       p.topics.every(t => t && /^[a-zA-Z0-9_-]+$/.test(t.id) && validText(t.name) && p.subjects.includes(t.subject)) &&
       new Set(p.topics.map(t => t.id)).size === p.topics.length &&
       Array.isArray(p.notes) && p.notes.every(n => n && p.topics.some(t => t.id === n.topic))
@@ -1254,7 +1213,7 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
   function chapterView() {
     const t = currentTopic();
     if (!t) {
-      return `<div class="nb-empty-box"><p>还没有章节目录，请先在左侧目录新增章节。</p></div>`;
+      return `<div class="nb-empty-box"><p>还没有章节，先在科目下新建一个章节吧。</p><button type="button" class="nb-btn-primary" data-quick-topic="">＋ 新增章节</button></div>`;
     }
     const list = notes.filter(n => n.topic === t.id);
     return `
@@ -1430,8 +1389,9 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
       }
     } else if (d.kind === 'delete-subject') {
       const children = topics.filter(x => x.subject === d.id);
-      html += `<p style="font-size:13px;color:var(--nb-warn)">确认删除科目「${escape(d.id)}」？${children.length ? '其下章节将整体迁入你选择的目标科目：' : '该科目下没有章节，可直接删除。'}</p>`;
-      if (children.length) {
+      const hasContent = notes.some(n => children.some(c => c.id === n.topic));
+      html += `<p style="font-size:13px;color:var(--nb-warn)">确认删除科目「${escape(d.id)}」？${hasContent ? '其下章节含有知识点，将整体迁入你选择的目标科目：' : (children.length ? '其下章节均为空，将一并删除。' : '该科目下没有章节，可直接删除。')}</p>`;
+      if (hasContent) {
         html += subjects.length > 1
           ? `<div class="nb-field"><label>将章节迁移到</label><select name="target" required><option value="">请选择目标科目</option>${subjectOptions('', d.id)}</select></div>`
           : `<p class="nb-form-error">请至少保留一个科目。</p>`;
@@ -1521,11 +1481,18 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
       if (state.topic === t.id) state.topic = target || orderedTopics()[0]?.id || '';
     } else if (d.kind === 'delete-subject') {
       const children = topics.filter(x => x.subject === d.id);
+      const hasContent = notes.some(n => children.some(c => c.id === n.topic));
       if (subjects.length === 1) return directoryError('请至少保留一个科目。');
-      if (children.length && !subjects.some(s => s === target && s !== d.id)) return directoryError('请选择迁入的目标科目。');
-      if (children.some(tp => topics.some(x => x.subject === target && x.name === tp.name))) return directoryError('目标科目下存在同名章节，请先改名后再迁移。');
-      rememberDirectory();
-      children.forEach(tp => { tp.subject = target; });
+      if (hasContent) {
+        if (!subjects.some(s => s === target && s !== d.id)) return directoryError('请选择迁入的目标科目。');
+        if (children.some(tp => topics.some(x => x.subject === target && x.name === tp.name))) return directoryError('目标科目下存在同名章节，请先改名后再迁移。');
+        rememberDirectory();
+        children.forEach(tp => { tp.subject = target; });
+      } else {
+        rememberDirectory();
+        topics = topics.filter(x => x.subject !== d.id);
+        if (children.some(c => c.id === state.topic)) state.topic = orderedTopics()[0]?.id || '';
+      }
       subjects = subjects.filter(s => s !== d.id);
     }
 
