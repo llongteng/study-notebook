@@ -1035,7 +1035,15 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
     '常识判断',
     '申论',
   ];
-  let topics = [];
+  let topics = [
+    { id: 'sec_pol', subject: '政治理论', name: '政治理论' },
+    { id: 'sec_ver', subject: '言语理解', name: '言语理解' },
+    { id: 'sec_jud', subject: '判断推理', name: '判断推理' },
+    { id: 'sec_dat', subject: '资料分析', name: '资料分析' },
+    { id: 'sec_qua', subject: '数量关系', name: '数量关系' },
+    { id: 'sec_com', subject: '常识判断', name: '常识判断' },
+    { id: 'sec_ess', subject: '申论', name: '申论' },
+  ];
   const questions = [];
   const initialNotes = [];
   const initialWrongs = [];
@@ -1044,7 +1052,7 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
   let wrongs = clone(initialWrongs);
   let state = {
     module: 'notes',
-    topic: '',
+    topic: 'sec_dat',
     activeNoteId: null,
     summaryEditing: false,
     directory: null,
@@ -1169,9 +1177,10 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
   }
 
   function topicSelectOptions(selectedId) {
-    return orderedTopics().map(t =>
-      `<option value="${escape(t.id)}" ${t.id === selectedId ? 'selected' : ''}>${escape(t.subject)} / ${escape(t.name)}</option>`
-    ).join('');
+    return orderedTopics().map(t => {
+      const label = t.name === t.subject ? t.subject : `${t.subject} / ${t.name}`;
+      return `<option value="${escape(t.id)}" ${t.id === selectedId ? 'selected' : ''}>${escape(label)}</option>`;
+    }).join('');
   }
 
   function subjectOptions(selected, except = '') {
@@ -1195,16 +1204,22 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
     `;
     for (const sub of subjects) {
       const children = topics.filter(t => t.subject === sub);
-      html += `<div class="nb-sub-group"><div class="nb-sub-title"><span>${escape(sub)}</span><button type="button" class="nb-sub-add" data-quick-topic="${escape(sub)}" title="在「${escape(sub)}」下新增章节" aria-label="新增章节">＋</button></div>`;
-      if (!children.length) {
-        html += `<span class="nb-no-topics">暂无章节</span>`;
+      if (children.length === 1 && children[0].name === sub) {
+        const t = children[0];
+        const isActive = state.module === 'notes' && !state.directory && state.topic === t.id;
+        html += `<div class="nb-sub-group"><button type="button" class="nb-topic-btn ${isActive ? 'active' : ''}" data-topic="${escape(t.id)}">${escape(sub)}</button></div>`;
       } else {
-        for (const t of children) {
-          const isActive = state.module === 'notes' && !state.directory && state.topic === t.id;
-          html += `<button type="button" class="nb-topic-btn ${isActive ? 'active' : ''}" data-topic="${escape(t.id)}">${escape(t.name)}</button>`;
+        html += `<div class="nb-sub-group"><div class="nb-sub-title"><span>${escape(sub)}</span><button type="button" class="nb-sub-add" data-quick-topic="${escape(sub)}" title="在「${escape(sub)}」下新增子目录" aria-label="新增子目录">＋</button></div>`;
+        if (!children.length) {
+          html += `<span class="nb-no-topics">暂无章节</span>`;
+        } else {
+          for (const t of children) {
+            const isActive = state.module === 'notes' && !state.directory && state.topic === t.id;
+            html += `<button type="button" class="nb-topic-btn ${isActive ? 'active' : ''}" data-topic="${escape(t.id)}">${escape(t.name)}</button>`;
+          }
         }
+        html += `</div>`;
       }
-      html += `</div>`;
     }
     html += `</nav>`;
     el.innerHTML = html;
@@ -1221,7 +1236,7 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
         <div style="min-width:0">
           <button type="button" class="nb-eyebrow-btn" data-toggle-drawer>
             <span aria-hidden="true">☰</span>
-            <span>${escape(t.subject)}</span>
+            <span>${escape(t.name === t.subject ? '切换板块' : t.subject)}</span>
           </button>
           <h1>${escape(t.name)}</h1>
         </div>
@@ -1364,11 +1379,11 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
       }
       subjects.forEach(sub => {
         const children = topics.filter(x => x.subject === sub);
-        html += `<section class="nb-dir-group"><div class="nb-dir-sub-row"><h2>${escape(sub)}</h2><div class="nb-dir-actions">${directoryButton('＋章节', 'new-topic', sub)}${directoryButton('改名', 'edit-subject', sub)}${directoryButton('移动', 'move-subject', sub)}${directoryButton('删除', 'delete-subject', sub)}</div></div>`;
-        children.forEach(tp => {
+        const subChildren = (children.length === 1 && children[0].name === sub) ? [] : children;
+        html += `<section class="nb-dir-group"><div class="nb-dir-sub-row"><h2>${escape(sub)}</h2><div class="nb-dir-actions">${directoryButton('＋子目录', 'new-topic', sub)}${directoryButton('改名', 'edit-subject', sub)}${directoryButton('移动', 'move-subject', sub)}${directoryButton('删除', 'delete-subject', sub)}</div></div>`;
+        subChildren.forEach(tp => {
           html += `<div class="nb-dir-topic-row"><span>${escape(tp.name)}</span><div class="nb-dir-actions">${directoryButton('修改', 'edit-topic', tp.id)}${directoryButton('移动', 'move-topic', tp.id)}${directoryButton('删除', 'delete-topic', tp.id)}</div></div>`;
         });
-        if (!children.length) html += `<div style="padding-top:8px;font-size:12px;color:var(--nb-muted)">暂无章节</div>`;
         html += `</section>`;
       });
       return html + `</div>`;
@@ -1456,9 +1471,15 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
       if (subjects.some(s => s === name && s !== d.id)) return directoryError('已有同名科目。');
       if (d.id) {
         subjects[subjects.indexOf(d.id)] = name;
-        topics.filter(x => x.subject === d.id).forEach(x => { x.subject = name; });
+        topics.filter(x => x.subject === d.id).forEach(x => {
+          if (x.name === d.id) x.name = name;
+          x.subject = name;
+        });
       } else {
         subjects.push(name);
+        const created = { id: 'sec_' + Date.now().toString(36), subject: name, name };
+        topics.push(created);
+        state.topic = created.id;
       }
     } else if (d.kind === 'topic') {
       if (!subjects.includes(subject)) return directoryError('请选择有效科目。');
@@ -1996,6 +2017,13 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
       if (quickDirKind === 'subject') {
         if (subjects.includes(name)) { errEl.textContent = '已有同名科目。'; return; }
         subjects.push(name);
+        const created = { id: 'sec_' + Date.now().toString(36), subject: name, name };
+        topics.push(created);
+        state.module = 'notes';
+        state.topic = created.id;
+        state.activeNoteId = null;
+        state.directory = null;
+        state.drawerOpen = false;
         closeQuickDirModal();
         render();
         persist();
