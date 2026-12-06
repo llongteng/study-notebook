@@ -112,7 +112,14 @@
   }
 
   async function init() {
+    if (navigator.storage && typeof navigator.storage.persist === 'function') {
+      navigator.storage.persist().catch(() => {});
+    }
     await loadAllImages();
+    const savedAuth = await idbGet(SNAPSHOT_STORE, 'github_auth');
+    if (savedAuth && typeof savedAuth === 'object' && window.StudyCloud?.restorePersistedConfig) {
+      window.StudyCloud.restorePersistedConfig(savedAuth);
+    }
     const savedInIdb = await idbGet(SNAPSHOT_STORE, 'main');
     if (savedInIdb && typeof savedInIdb === 'object') {
       window.openai.widgetState = savedInIdb;
@@ -261,9 +268,18 @@
     }
   }
 
+  async function saveAuthConfig(cfg) {
+    if (!cfg) {
+      await idbDelete(SNAPSHOT_STORE, 'github_auth');
+      return;
+    }
+    await idbPut(SNAPSHOT_STORE, cfg, 'github_auth');
+  }
+
   window.StudyStorage = {
     init,
     saveSnapshot,
+    saveAuthConfig,
     putImage,
     setRuntimeImageUrl,
     getImageSync,

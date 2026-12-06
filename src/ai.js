@@ -7,8 +7,8 @@ window.StudyAI = {
     let notice = '', error = '', busy = false;
     let query = '', searchOpen = false, syncPopoverOpen = false;
     let editing = null, removing = null, importing = null;
-    let cloudConfirmPull = null, clearingGithub = false;
-    let ghDraft = { repo: '', token: '', deviceLabel: '' };
+    let cloudConfirmPull = null, clearingGithub = false, editingGithub = false;
+    let ghDraft = { repo: 'llongteng/study-notebook-data', token: '', deviceLabel: '' };
     let configKeyDraft = '', connecting = false;
     let refresh = () => {};
 
@@ -29,9 +29,17 @@ window.StudyAI = {
 
     function fillGhDraftFromConfig() {
       const st = cloudState();
-      ghDraft.repo = st.config.repo || '';
+      ghDraft.repo = st.config.repo || 'llongteng/study-notebook-data';
       ghDraft.deviceLabel = st.config.deviceLabel || '';
       ghDraft.token = '';
+    }
+
+    function autoCommitDraftIfNeeded() {
+      if (ghDraft.token && ghDraft.token.trim() && cloud()) {
+        cloud().setConfig({ repo: ghDraft.repo, token: ghDraft.token, deviceLabel: ghDraft.deviceLabel });
+        fillGhDraftFromConfig();
+        editingGithub = false;
+      }
     }
 
     function draw() {
@@ -179,14 +187,15 @@ window.StudyAI = {
       if (st.configured) {
         syncOpsHtml = `
           <div class="sa-status-box">
-            <strong>当前绑定仓库：${esc(st.repo)}</strong>
+            <strong>已持久保存：${esc(st.repo)}（Token ${esc(st.tokenMask)} 已记住，无需重复填写）</strong>
             <span>最近同步：${esc(fmt(meta.lastSyncedAt))} · 本地改动：${esc(fmt(meta.lastLocalEditAt))}</span>
           </div>
           <div class="sa-actions">
             <button type="button" class="sa-btn-primary" data-sa-action="cloud-upload" ${busy ? 'disabled' : ''}>${busy ? '正在同步…' : '上传到 GitHub（含错题截图）'}</button>
             <button type="button" class="sa-btn-secondary" data-sa-action="cloud-pull" ${busy ? 'disabled' : ''}>从 GitHub 拉取</button>
             <button type="button" class="sa-btn-secondary" data-sa-action="cloud-test" ${busy ? 'disabled' : ''}>测试连接</button>
-            <button type="button" class="sa-btn-secondary" data-sa-action="cloud-ask-clear" ${busy ? 'disabled' : ''}>清除配置</button>
+            <button type="button" class="sa-btn-secondary" data-sa-action="cloud-toggle-edit" ${busy ? 'disabled' : ''}>${editingGithub ? '收起参数' : '修改仓库 / Token'}</button>
+            <button type="button" class="sa-btn-secondary" data-sa-action="cloud-ask-clear" ${busy ? 'disabled' : ''}>清除</button>
           </div>
         `;
         if (clearingGithub) {
@@ -215,29 +224,29 @@ window.StudyAI = {
         }
       }
 
+      const showForm = !st.configured || editingGithub;
       return `
         <section class="sa-card">
           <h2>GitHub 私有仓库同步（手机 / iPad / 电脑 · 永久免费）</h2>
-          <p class="sa-section-desc">平时学习、贴错题截图完全保存在当前设备本地（<strong>无需开启代理/梯子</strong>，断网也能秒开使用）；需要跨设备对齐数据时，打开代理点击「上传」或「拉取」即可增量同步。</p>
+          <p class="sa-section-desc">仓库与 Token 保存一次后永久记住在本设备本地数据库中（注意：Safari 浏览器与「主屏幕图标」在苹果系统中是两个独立空间，固定用一个入口即可）。平时记录<strong>无需开启梯子</strong>，同步时再开。</p>
           ${syncOpsHtml}
-          <form id="sa-github-config-form" class="sa-form-grid" style="${st.configured ? 'margin-top:16px;padding-top:16px;border-top:1px solid var(--nb-border)' : ''}">
+          ${showForm ? `<form id="sa-github-config-form" class="sa-form-grid" style="${st.configured ? 'margin-top:16px;padding-top:16px;border-top:1px solid var(--nb-border)' : ''}">
             <div class="sa-field">
-              <label for="sa-gh-repo">存放数据的 GitHub 仓库（推荐新建一个 Private 私有仓库）</label>
-              <input id="sa-gh-repo" name="repo" value="${esc(ghDraft.repo)}" placeholder="例如：llongteng/study-notebook-data" autocomplete="off" required>
+              <label for="sa-gh-repo">存放数据的 GitHub 仓库（已默认填好）</label>
+              <input id="sa-gh-repo" name="repo" value="${esc(ghDraft.repo)}" placeholder="llongteng/study-notebook-data" autocomplete="off" required>
             </div>
             <div class="sa-field">
-              <label for="sa-gh-token">GitHub Personal Access Token${st.configured ? `（已保存 ${esc(st.tokenMask)}，留空保持不变）` : '（仅保存在本机浏览器）'}</label>
-              <input id="sa-gh-token" name="token" type="password" autocomplete="new-password" spellcheck="false" placeholder="${st.configured ? '如需更换再粘贴新 Token' : '粘贴具有该仓库 Contents 读写权限的 Token'}" ${st.configured ? '' : 'required'}>
+              <label for="sa-gh-token">GitHub Personal Access Token${st.configured ? `（已保存 ${esc(st.tokenMask)}，留空保持不变）` : '（粘贴一次即永久记住）'}</label>
+              <input id="sa-gh-token" name="token" type="password" autocomplete="new-password" spellcheck="false" placeholder="${st.configured ? '如需更换再粘贴新 Token' : '粘贴你的 github_pat_... 专属 Token'}" ${st.configured ? '' : 'required'}>
             </div>
             <div class="sa-field">
               <label for="sa-gh-device">当前设备名称</label>
               <input id="sa-gh-device" name="deviceLabel" value="${esc(ghDraft.deviceLabel)}" placeholder="电脑 / iPad / 手机" autocomplete="off">
             </div>
             <div class="sa-actions" style="margin-top:2px">
-              <button type="submit" class="sa-btn-secondary" ${busy ? 'disabled' : ''}>保存同步参数</button>
+              <button type="submit" class="sa-btn-primary" ${busy ? 'disabled' : ''}>保存并记住</button>
             </div>
-            <p class="sa-disclosure">生成方式：GitHub Settings → Developer settings → Personal access tokens → Fine-grained tokens → 选择你的私有数据仓库，在 Repository permissions 中把 <strong>Contents</strong> 设为 <strong>Read and write</strong>。</p>
-          </form>
+          </form>` : ''}
         </section>
       `;
     }
@@ -459,7 +468,9 @@ window.StudyAI = {
           cloud().setConfig(data);
           fillGhDraftFromConfig();
           clearingGithub = false;
-          notice = 'GitHub 同步参数已保存在当前设备（打开代理时可点击「测试连接」验证）。';
+          editingGithub = false;
+          notice = '仓库与 Token 已持久记住在本设备，以后无需重复填写！';
+          showToast(notice);
         });
       }
     });
@@ -546,11 +557,15 @@ window.StudyAI = {
         });
       } else if (a === 'cancel-import') {
         importing = null;
+      } else if (a === 'cloud-toggle-edit') {
+        editingGithub = !editingGithub;
       } else if (a === 'cloud-test') {
         return action(async () => {
           if (!cloud()) throw new Error('同步模块未加载。');
+          autoCommitDraftIfNeeded();
           const info = await cloud().testConnection();
           notice = `连接成功：${info.fullName}（${info.isPrivate ? '私有仓库' : '公开仓库'}，读写正常）。`;
+          showToast(notice);
         });
       } else if (a === 'cloud-ask-clear') {
         clearingGithub = true;
@@ -560,6 +575,7 @@ window.StudyAI = {
         if (cloud()) cloud().clearConfig();
         fillGhDraftFromConfig();
         clearingGithub = false;
+        editingGithub = false;
         cloudConfirmPull = null;
         notice = '已清除此设备上的 GitHub 同步配置。';
       } else if (a === 'force-reload-app') {
@@ -577,6 +593,7 @@ window.StudyAI = {
       } else if (a === 'cloud-upload') {
         return action(async () => {
           if (!cloud()) throw new Error('同步模块未加载。');
+          autoCommitDraftIfNeeded();
           const res = await cloud().uploadSnapshot(snapshot());
           if (res?.snapshot && updateSnapshotSilently) {
             updateSnapshotSilently(res.snapshot);
@@ -588,6 +605,7 @@ window.StudyAI = {
       } else if (a === 'cloud-pull') {
         return action(async () => {
           if (!cloud()) throw new Error('同步模块未加载。');
+          autoCommitDraftIfNeeded();
           const res = await cloud().pullSnapshot();
           const validated = validateBackup(res.cloudDoc.payload || { snapshot: res.snapshot });
           if (res.conflict.needsConfirm) {
@@ -619,6 +637,10 @@ window.StudyAI = {
       view: () => settingsView(),
       syncSearch,
       syncHeaderWidgets,
+      refreshConfig() {
+        fillGhDraftFromConfig();
+        draw();
+      },
       init(render) {
         refresh = render;
         // 仅在本机/内网环境静默探测本机 Python 服务，线上 GitHub Pages 打开时零后台请求

@@ -5,6 +5,7 @@ window.StudyCloud = (() => {
   const IMAGES_DIR = 'notebook/images/';
   const META_KEY = 'study-notebook:github-meta-v1';
   const CFG_KEY = 'study-notebook:github-config-v1';
+  const DEFAULT_REPO = 'llongteng/study-notebook-data';
   const API_BASE = 'https://api.github.com';
 
   function loadJson(key, fallback) {
@@ -32,16 +33,29 @@ window.StudyCloud = (() => {
   function getConfig() {
     const c = loadJson(CFG_KEY, {});
     return {
-      repo: normalizeRepo(c.repo || ''),
+      repo: normalizeRepo(c.repo || DEFAULT_REPO),
       branch: typeof c.branch === 'string' ? c.branch.trim() : '',
       token: typeof c.token === 'string' ? c.token.trim() : '',
       deviceLabel: typeof c.deviceLabel === 'string' && c.deviceLabel.trim() ? c.deviceLabel.trim() : defaultDeviceLabel(),
     };
   }
 
+  function restorePersistedConfig(saved) {
+    if (!saved || typeof saved !== 'object' || !saved.token) return;
+    const cur = loadJson(CFG_KEY, {});
+    if (!cur.token) {
+      saveJson(CFG_KEY, {
+        repo: normalizeRepo(saved.repo || DEFAULT_REPO),
+        branch: String(saved.branch || '').trim(),
+        token: String(saved.token || '').trim(),
+        deviceLabel: String(saved.deviceLabel || defaultDeviceLabel()).trim(),
+      });
+    }
+  }
+
   function setConfig(next) {
     const cur = getConfig();
-    const repo = normalizeRepo(next.repo !== undefined ? next.repo : cur.repo);
+    const repo = normalizeRepo(next.repo !== undefined ? next.repo : (cur.repo || DEFAULT_REPO));
     const branch = String(next.branch !== undefined ? next.branch : cur.branch).trim();
     const rawToken = String(next.token ?? '').trim();
     const token = rawToken || cur.token;
@@ -55,11 +69,17 @@ window.StudyCloud = (() => {
     }
     const merged = { repo, branch, token, deviceLabel };
     saveJson(CFG_KEY, merged);
+    if (window.StudyStorage?.saveAuthConfig) {
+      window.StudyStorage.saveAuthConfig(merged).catch(() => {});
+    }
     return merged;
   }
 
   function clearConfig() {
     try { localStorage.removeItem(CFG_KEY); } catch (_) {}
+    if (window.StudyStorage?.saveAuthConfig) {
+      window.StudyStorage.saveAuthConfig(null).catch(() => {});
+    }
   }
 
   function getMeta() {
@@ -344,6 +364,7 @@ window.StudyCloud = (() => {
 
   return {
     getConfig,
+    restorePersistedConfig,
     setConfig,
     clearConfig,
     getMeta,
