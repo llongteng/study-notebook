@@ -1,5 +1,5 @@
-/* 离线优先 Service Worker：首次打开缓存壳资源，平时不开代理也能秒开；有新版本时绕过 HTTP 缓存更新。 */
-const CACHE_NAME = 'study-notebook-shell-v9';
+/* 离线优先 Service Worker：平时免代理秒开；更新激活时通过 postMessage 通知 iOS/iPadOS 页面自动刷新。 */
+const CACHE_NAME = 'study-notebook-shell-v10';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -28,11 +28,14 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
+    const hadOldCache = keys.some(k => k !== CACHE_NAME);
     await Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)));
     await self.clients.claim();
-    const windowClients = await self.clients.matchAll({ type: 'window' });
-    for (const client of windowClients) {
-      try { await client.navigate(client.url); } catch (_) {}
+    if (hadOldCache) {
+      const windowClients = await self.clients.matchAll({ type: 'window' });
+      for (const client of windowClients) {
+        try { client.postMessage('SW_UPDATED'); } catch (_) {}
+      }
     }
   })());
 });
@@ -60,18 +63,20 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // 线上静态站：缓存优先秒开，后台绕过浏览器缓存静默更新
+  // 忽略 ?v= 强刷参数匹配缓存，并在联网时静默刷新缓存
+  const cacheKey = url.search.startsWith('?v=') ? new Request(url.origin + url.pathname) : req;
+
   event.respondWith(
-    caches.match(req).then(cached => {
-      const networkFetch = fetch(new Request(req, { cache: 'no-cache' })).then(resp => {
+    caches.match(cacheKey).then(cached => {
+      const networkFetch = fetch(new Request(url.origin + url.pathname, { cache: 'no-cache' })).then(resp => {
         if (resp && resp.ok) {
           const copy = resp.clone();
-          caches.open(CACHE_NAME).then(c => c.put(req, copy));
+          caches.open(CACHE_NAME).then(c => c.put(cacheKey, copy));
         }
         return resp;
       }).catch(() => cached);
 
-      return cached || networkFetch;
+      return url.search.startsWith('?v=') ? networkFetch : (cached || networkFetch);
     })
   );
 });

@@ -588,7 +588,7 @@ window.StudyAI = {
             const keys = await caches.keys();
             await Promise.all(keys.map(k => caches.delete(k)));
           }
-          location.reload();
+          location.replace(location.pathname + '?v=' + Date.now());
         });
       } else if (a === 'cloud-upload') {
         return action(async () => {
@@ -619,6 +619,9 @@ window.StudyAI = {
           syncPopoverOpen = false;
           notice = '已从 GitHub 拉取最新大纲与错题截图。';
           showToast(notice);
+          if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistration().then(r => r?.update()).catch(() => {});
+          }
         });
       } else if (a === 'cloud-confirm-pull') {
         return action(async () => {

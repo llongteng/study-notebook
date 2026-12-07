@@ -13,7 +13,7 @@ html{scroll-behavior:smooth}body{margin:0;padding:0}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style><link rel="stylesheet" href="src/ai.css">
 <script src="src/storage.js"></script><script src="src/cloud.js"></script><script src="src/ai.js"></script>
-<script>if('serviceWorker' in navigator && location.protocol !== 'file:'){window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});});}</script>
+<script>if('serviceWorker' in navigator && location.protocol !== 'file:'){let _r=false;const _reload=()=>{if(!_r){_r=true;location.reload();}};navigator.serviceWorker.addEventListener('controllerchange',_reload);navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='SW_UPDATED')_reload();});window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});});}</script>
 </head><body><div id="study-directory">
   <header class="nb-topbar">
     <div class="nb-topbar-left">
